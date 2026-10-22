@@ -106,9 +106,9 @@ PAPER_MODELS = {
     "distilbert": ("DistilBERT", EC_DAY[0], "-"),
     "roberta": ("RoBERTa", EC_DAY[1], "-"),
     "mentalroberta": ("MentalRoBERTa", EC_DAY[3], "-"),
-    "gpt_s_tok_P1": ("GPT-4.1-mini S-tok", EC_DAY[0], "--"),
-    "qwen_s_tok_P1": ("Qwen3-4B S-tok", EC_DAY[1], "--"),
-    "gemma_s_tok_P1": ("Gemma 4 E4B S-tok", EC_DAY[2], "--"),
+    "qwen_s_tok_P1": ("Qwen3-4B", EC_DAY[1], "--"),
+    "gemma_s_tok_P1": ("Gemma 4 E4B", EC_DAY[2], "--"),
+    "gpt_s_tok_P1": ("GPT-4.1-mini", EC_DAY[0], "--"),
 }
 METHOD_MARKERS = {"M0": "o", "M1": "s", "M3-mix": "^", "M5": "D", "B1": "X"}
 CONDITION_LABELS = {"clean": "clean", "head_25": "head 25%", "tail_25": "tail 25%"}
@@ -201,7 +201,7 @@ def plot_risk_coverage_vs_workload(
                 zoom.set_facecolor(BACKGROUND)
                 zoom.grid(True, alpha=0.6)
                 ax.indicate_inset_zoom(zoom, edgecolor=DARK_GREY)
-        axes[0].set_ylabel(r"risk-class coverage $c_1$")
+        axes[0].set_ylabel("sensitivity")
         model_handles = [Line2D([], [], color=c, linestyle=s, label=name) for name, c, s in PAPER_MODELS.values()]
         method_handles = [
             Line2D([], [], color=DARK_GREY, marker=m, linestyle="none", label=METHOD_LABELS[k])
@@ -396,7 +396,7 @@ def plot_triage_scheme(output_path: str | Path) -> None:
         ax.text(
             0.62,
             0.72,
-            r"risk-class coverage $c_1$ = share of risk posts"
+            r"sensitivity $c_1$ = share of risk posts"
             "\nwhose set contains the risk label\n\n"
             r"workload per 1,000 = 1,000 $\times$ share"
             "\nnot dismissed; referrals = full or empty sets",
@@ -432,7 +432,7 @@ def plot_class_coverage(points: pd.DataFrame, output_path: str | Path, title: st
     points: model, method, metric, median, q025, q975, band_low, band_high. nominal: 1 - alpha (dotted line).
     """
 
-    metrics = [("coverage", "coverage"), ("c0", r"$c_0$ (not risk)"), ("c1", r"$c_1$ (risk)")]
+    metrics = [("coverage", "coverage"), ("c0", r"$c_0$ (not risk)"), ("c1", "sensitivity")]
     models = [m for m in PAPER_MODELS if m in set(points["model"])] + sorted(set(points["model"]) - set(PAPER_MODELS))
     with figure_style():
         fig, axes = plt.subplots(1, 3, figsize=(TEXT_WIDTH, 0.3 * len(models) + 1.3), sharey=True)
@@ -611,11 +611,11 @@ def plot_degradation_curves(
                 for ax in axes[:, column]:
                     ax.set_xticks([100, 75, 50, 25])
                     ax.invert_xaxis()
-        axes[0, 0].set_ylabel(r"risk-class coverage $c_1$")
+        axes[0, 0].set_ylabel("sensitivity")
         axes[1, 0].set_ylabel("workload per 1,000\n" + r"($\pi = 0.10$)")
         handles, labels = axes[0, 0].get_legend_handles_labels()
         handles.append(plt.Rectangle((0, 0), 1, 1, color=LIGHT_GREY))
-        labels.append(r"$c_1$ reference band (guarantee holds)")
+        labels.append("sensitivity reference band (guarantee holds)")
         fig.legend(handles, labels, loc="outside lower center", ncol=2, frameon=False)
         if title:
             fig.suptitle(title)
@@ -652,8 +652,8 @@ def plot_slack(points: pd.DataFrame, output_path: str | Path) -> None:
             )
         ax.axhline(0, color=DARK_GREY, linewidth=0.8)
         ax.axvline(0, color=DARK_GREY, linewidth=0.8, linestyle=":")
-        ax.set_xlabel(r"slack: clean-data $c_1$ under M0 $-$ 0.90")
-        ax.set_ylabel(r"head 25%: $c_1$(M1) $-$ $c_1$(M0), paired")
+        ax.set_xlabel(r"slack: clean-data sensitivity under M0 $-$ 0.90")
+        ax.set_ylabel(r"head 25%: sensitivity M1 $-$ M0, paired")
         apply_common_axis_format(ax)
         handles = [
             Line2D(
@@ -678,7 +678,7 @@ def plot_lodo(points: pd.DataFrame, output_path: str | Path) -> None:
     reference band; one panel per model.
     """
 
-    models = [m for m in ["distilbert", "gpt_s_tok_P1", "qwen_s_tok_P1", "gemma_s_tok_P1"] if m in set(points["model"])]
+    models = [m for m in ["distilbert", "qwen_s_tok_P1", "gemma_s_tok_P1", "gpt_s_tok_P1"] if m in set(points["model"])]
     domains = sorted(points["domain"].unique())
     with figure_style():
         fig, axes = plt.subplots(1, len(models), figsize=(TEXT_WIDTH, 2.6), sharey=True)
@@ -912,7 +912,7 @@ def plot_c1_workload_curves(points: pd.DataFrame, output_path: str | Path, nomin
                 ax.axhline(nominal, color=DARK_GREY, linestyle=":", linewidth=1.0)
                 ax.set_title(f"{model_label}, {CONDITION_LABELS[condition]}")
                 apply_common_axis_format(ax)
-            axes[row, 0].set_ylabel(r"$c_1$")
+            axes[row, 0].set_ylabel("sensitivity")
         for ax in axes[-1]:
             ax.set_xlabel(r"workload per 1,000 screened ($\pi = 0.10$)")
         handles, labels = axes[0, 0].get_legend_handles_labels()
@@ -972,7 +972,7 @@ def plot_cut_not_short(
             [label for label, _, _ in PAPER_MODELS.values()], rotation=35, ha="right", rotation_mode="anchor"
         )
         ax.set_xlim(-0.5, len(PAPER_MODELS) - 0.5)
-        ax.set_ylabel(r"risk-class coverage $c_1$ (M1)")
+        ax.set_ylabel("sensitivity (M1)")
         ax.tick_params(labelsize=tick_size)
         apply_common_axis_format(ax)
         ax.minorticks_off()
@@ -1041,7 +1041,7 @@ def plot_quiet_failure_arrows(
             ax.set_title(title)
             ax.set_xlabel(r"review workload per 1,000 screened ($\pi = 0.10$)")
             apply_common_axis_format(ax)
-        axes[0].set_ylabel("sensitivity\n" + r"(risk-class coverage $c_1$)")
+        axes[0].set_ylabel("sensitivity")
         handles = [
             Line2D(
                 [],
@@ -1144,7 +1144,7 @@ def plot_gap_heatmap(cells: pd.DataFrame, output_path: str | Path) -> None:
                     markersize=2.2,
                     color=DARK_GREY,
                     linestyle="none",
-                    label=r"M1 median $c_1$ below its reference band",
+                    label="M1 median sensitivity below its reference band",
                 )
             ],
             loc="center",
