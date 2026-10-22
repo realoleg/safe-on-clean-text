@@ -6,6 +6,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.text import Text
@@ -15,6 +17,7 @@ import pandas as pd
 from scipy.stats import beta
 
 from safe_on_clean_text.conformal.methods import METHOD_LABELS
+from safe_on_clean_text.study import DREADDIT_MODELS
 
 BACKGROUND = "#ffffff"
 EC_DAY = ["#02692b", "#dd8e00", "#723f93", "#db5683", "#4e88cb"]
@@ -28,6 +31,7 @@ MUTED_RED = "#b4534b"
 # below are the printed sizes. Text is Computer Modern (cmr10 + mathtext "cm"); cmr10 has the TeX OT1 layout, so plain
 # strings must avoid < > { } _ | \ " and non-ASCII characters (they render as other glyphs): use mathtext instead.
 TEXT_WIDTH = 6.5
+MM_PER_INCH = 25.4
 
 
 def ensure_parent_dir(path: str | Path) -> None:
@@ -919,11 +923,19 @@ def plot_c1_workload_curves(points: pd.DataFrame, output_path: str | Path, nomin
         plt.close(fig)
 
 
-def plot_cut_not_short(points: pd.DataFrame, output_path: str | Path, nominal: float = 0.90) -> None:
+def plot_cut_not_short(
+    points: pd.DataFrame,
+    output_path: str | Path,
+    nominal: float = 0.90,
+    width: float = 0.62 * TEXT_WIDTH,
+    legend_columns: int = 3,
+    tick_size: float = 8.5,
+) -> None:
     """
     Risk-class coverage c1 of M1 calibrated on long clean excerpts (median over resplits, 2.5-97.5% bars) per model on
     long clean, naturally short, head-cut and tail-cut long test excerpts; light grey strip = c1 reference band of the
     short test excerpts. points: model, test, median, q025, q975, c1_band_low, c1_band_high.
+    width (in), legend_columns, tick_size (pt): layout of the one-column version.
     """
 
     conditions = [
@@ -936,7 +948,7 @@ def plot_cut_not_short(points: pd.DataFrame, output_path: str | Path, nominal: f
     band = points[points["test"] == "short clean"][["c1_band_low", "c1_band_high"]].drop_duplicates()
     assert len(band) == 1
     with figure_style():
-        fig, ax = plt.subplots(figsize=(0.62 * TEXT_WIDTH, 3.0))
+        fig, ax = plt.subplots(figsize=(width, 3.0))
         ax.axhspan(band["c1_band_low"].iloc[0], band["c1_band_high"].iloc[0], color=LIGHT_GREY, linewidth=0, zorder=0.6)
         ax.axhline(nominal, color=DARK_GREY, linestyle=":", linewidth=1.0)
         for position, (model, (_, color, _)) in enumerate(PAPER_MODELS.items()):
@@ -961,6 +973,7 @@ def plot_cut_not_short(points: pd.DataFrame, output_path: str | Path, nominal: f
         )
         ax.set_xlim(-0.5, len(PAPER_MODELS) - 0.5)
         ax.set_ylabel(r"risk-class coverage $c_1$ (M1)")
+        ax.tick_params(labelsize=tick_size)
         apply_common_axis_format(ax)
         ax.minorticks_off()
         ax.grid(False, axis="x")
@@ -969,6 +982,174 @@ def plot_cut_not_short(points: pd.DataFrame, output_path: str | Path, nominal: f
             for _, label, marker in conditions
         ]
         handles.append(plt.Rectangle((0, 0), 1, 1, color=LIGHT_GREY, label="band, short test posts"))
-        fig.legend(handles=handles, loc="outside upper center", ncol=3, fontsize=8, frameon=False, columnspacing=1.0)
+        fig.legend(
+            handles=handles,
+            loc="outside upper center",
+            ncol=legend_columns,
+            fontsize=8,
+            frameon=False,
+            columnspacing=1.0,
+        )
+        save_figure(fig, output_path)
+        plt.close(fig)
+
+
+def plot_quiet_failure_arrows(
+    points: pd.DataFrame, band: tuple[float, float], output_path: str | Path, nominal: float = 0.90
+) -> None:
+    """
+    Risk-class coverage c1 against workload per 1,000 at pi = 0.10 (medians over resplits), one panel per method (M0,
+    M1): per model an arrow from its clean point (marker) to its head_25 point; grey strip = c1 reference band.
+    points: model, method, condition, c1, workload_per_1000_pi=0.1. band: (low, high), the same for every model.
+    """
+
+    panels = [("M0", "Marginal (M0)"), ("M1", "Class-conditional (M1)")]
+    models = [m for m in DREADDIT_MODELS if m in set(points["model"])]
+    with figure_style():
+        fig, axes = plt.subplots(1, 2, figsize=(160 / MM_PER_INCH, 70 / MM_PER_INCH), sharex=True, sharey=True)
+        for ax, (method, title) in zip(axes, panels):
+            ax.axhspan(*band, color=LIGHT_GREY, linewidth=0, zorder=0.6)
+            ax.axhline(nominal, color=DARK_GREY, linestyle=":", linewidth=1.0)
+            for model in models:
+                _, color, style = PAPER_MODELS[model]
+                part = points[(points["model"] == model) & (points["method"] == method)].set_index("condition")
+                start = part.loc["clean", ["workload_per_1000_pi=0.1", "c1"]].to_numpy(dtype=float)
+                end = part.loc["head_25", ["workload_per_1000_pi=0.1", "c1"]].to_numpy(dtype=float)
+                # Shaft in the model's line style; the head is drawn solid on a vanishing last piece of the shaft.
+                ax.plot([start[0], end[0]], [start[1], end[1]], color=color, linestyle=style, linewidth=1.1)
+                ax.annotate(
+                    "",
+                    xy=end,
+                    xytext=end - 1e-3 * (end - start),
+                    arrowprops={
+                        "arrowstyle": "-|>,head_length=0.5,head_width=0.22",
+                        "color": color,
+                        "linewidth": 1.1,
+                        "shrinkA": 0,
+                        "shrinkB": 0,
+                        "mutation_scale": 9,
+                    },
+                )
+                ax.plot(
+                    *start,
+                    marker="o",
+                    markersize=3.5,
+                    color=color,
+                    markerfacecolor=color if style == "-" else BACKGROUND,
+                    markeredgewidth=0.9,
+                )
+            ax.set_title(title)
+            ax.set_xlabel(r"review workload per 1,000 screened ($\pi = 0.10$)")
+            apply_common_axis_format(ax)
+        axes[0].set_ylabel("sensitivity\n" + r"(risk-class coverage $c_1$)")
+        handles = [
+            Line2D(
+                [],
+                [],
+                color=PAPER_MODELS[m][1],
+                linestyle=PAPER_MODELS[m][2],
+                marker="o",
+                markersize=3.5,
+                markerfacecolor=PAPER_MODELS[m][1] if PAPER_MODELS[m][2] == "-" else BACKGROUND,
+                label=PAPER_MODELS[m][0],
+            )
+            for m in models
+        ]
+        fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False)
+        save_figure(fig, output_path)
+        plt.close(fig)
+
+
+def plot_gap_heatmap(cells: pd.DataFrame, output_path: str | Path) -> None:
+    """
+    Median paired difference c1(M1) - c1(M0) per model (rows) and degraded condition (columns grouped by family), printed
+    in the cell; white (0) to dark (most negative); a dot marks cells where M1's median c1 is below its reference band.
+    cells: model, condition, median, below_band.
+    """
+
+    groups = [
+        ("head (% kept)", ["head_75", "head_50", "head_25"]),
+        ("tail (% kept)", ["tail_75", "tail_50", "tail_25"]),
+        ("deletion (%)", ["del_15", "del_30"]),
+        ("typos (%)", ["typo_05", "typo_10"]),
+    ]
+    gap = 0.35
+    columns, x = [], 0.0
+    for _, conditions in groups:
+        for condition in conditions:
+            columns.append((condition, x))
+            x += 1
+        x += gap
+    models = [m for m in DREADDIT_MODELS if m in set(cells["model"])]
+    values = cells.set_index(["model", "condition"])
+    norm = Normalize(vmin=float(cells["median"].min()), vmax=0.0)
+    cmap = LinearSegmentedColormap.from_list("sensitivity_lost", [EC_DAY[2], BACKGROUND])
+    with figure_style():
+        fig = plt.figure(figsize=(160 / MM_PER_INCH, 60 / MM_PER_INCH))
+        grid = fig.add_gridspec(2, 2, height_ratios=[1, 0.06], width_ratios=[0.62, 0.38])
+        ax = fig.add_subplot(grid[0, :])
+        for row, model in enumerate(models):
+            for condition, left in columns:
+                cell = values.loc[(model, condition)]
+                shade = norm(cell["median"])
+                ax.add_patch(
+                    plt.Rectangle((left, row), 1, 1, facecolor=cmap(shade), edgecolor=BACKGROUND, linewidth=0.8)
+                )
+                ink = BACKGROUND if shade < 0.45 else DARK_GREY
+                ax.text(
+                    left + 0.5, row + 0.5, f"${cell['median']:.2f}$", ha="center", va="center", fontsize=8, color=ink
+                )
+                if cell["below_band"]:
+                    ax.plot(left + 0.92, row + 0.17, marker="o", markersize=2.2, color=ink, markeredgewidth=0)
+        ax.set_xlim(0, x - gap)
+        ax.set_ylim(len(models), 0)
+        ax.set_yticks([r + 0.5 for r in range(len(models))], [PAPER_MODELS[m][0] for m in models])
+        ax.set_xticks(
+            [left + 0.5 for _, left in columns],
+            [condition.split("_")[1].lstrip("0") for condition, _ in columns],
+        )
+        ax.xaxis.tick_top()
+        ax.tick_params(length=0, labelsize=8)
+        ax.grid(False)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        for name, conditions in groups:
+            lefts = [left for condition, left in columns if condition in conditions]
+            ax.annotate(
+                name,
+                ((lefts[0] + lefts[-1] + 1) / 2, 1.0),
+                xycoords=ax.get_xaxis_transform(),
+                xytext=(0, 13),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=8.5,
+                color=DARK_GREY,
+            )
+        colorbar = fig.colorbar(
+            ScalarMappable(norm=norm, cmap=cmap), cax=fig.add_subplot(grid[1, 0]), orientation="horizontal"
+        )
+        colorbar.set_label(r"Sensitivity lost by class-conditional calibration (M1 $-$ M0)", fontsize=8)
+        colorbar.ax.tick_params(labelsize=8)
+        colorbar.outline.set_edgecolor(DARK_GREY)
+        colorbar.outline.set_linewidth(0.6)
+        key = fig.add_subplot(grid[1, 1])
+        key.axis("off")
+        key.legend(
+            handles=[
+                Line2D(
+                    [],
+                    [],
+                    marker="o",
+                    markersize=2.2,
+                    color=DARK_GREY,
+                    linestyle="none",
+                    label=r"M1 median $c_1$ below its reference band",
+                )
+            ],
+            loc="center",
+            frameon=False,
+            fontsize=8,
+        )
         save_figure(fig, output_path)
         plt.close(fig)

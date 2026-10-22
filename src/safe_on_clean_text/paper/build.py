@@ -19,21 +19,25 @@ from safe_on_clean_text.degradations import length_bucket
 from safe_on_clean_text.evaluation.aggregation import (
     aggregate,
     available_models,
+    main_alpha_rows,
     median_size_band,
     lookup,
     primary_summary,
 )
-from safe_on_clean_text.paper import FIGURES, PAPER_DIR, TABLES
+from safe_on_clean_text.paper import FIGURES, PAPER_DIR, TABLES, display_number
 from safe_on_clean_text.paper.digest import results_digest
 from safe_on_clean_text.paper.figures import (
+    MM_PER_INCH,
     PAPER_MODELS,
     plot_c1_workload_curves,
     plot_cut_not_short,
     plot_class_coverage,
     plot_degradation_curves,
+    plot_gap_heatmap,
     plot_grouped_bars,
     plot_lodo,
     plot_prevalence_curves,
+    plot_quiet_failure_arrows,
     plot_reliability,
     plot_mechanism_schematic,
     plot_score_mechanism,
@@ -998,7 +1002,111 @@ def cut_not_short_figure() -> None:
     ][["model", "test", "median", "q025", "q975", "seed_min", "seed_max", "c1_band_low", "c1_band_high"]]
     points.to_csv(FIGURES / "figure_cut_not_short.csv", index=False)
     plot_cut_not_short(points, FIGURES / "figure_cut_not_short")
+    # One-column version (84 mm wide), same points.
+    plot_cut_not_short(
+        points, FIGURES / "figure_cut_not_short_col", width=84 / MM_PER_INCH, legend_columns=2, tick_size=8
+    )
     (FIGURES / "captions_figure_cut_not_short.md").write_text(CUT_NOT_SHORT_CAPTION, encoding="utf-8")
+
+
+def assert_close(actual, expected, what: str) -> None:
+    actual, expected = np.asarray(actual, dtype=float), np.asarray(expected, dtype=float)
+    assert actual.shape == expected.shape and np.allclose(actual, expected, rtol=1e-12, atol=1e-12), what
+
+
+def quiet_failure_figures(dreaddit: dict, summary: pd.DataFrame) -> None:
+    """
+    Quiet-failure arrows (c1 vs workload per 1,000 at pi = 0.10, clean -> head_25, M0 and M1) and the heatmap of the
+    paired c1(M1) - c1(M0) in the 10 degraded conditions (Dreaddit, alpha 0.10, primary aggregation). Every plotted
+    value is checked against Table 3, Table 6 (H3b), the band decomposition table and the figure-4 CSVs.
+    """
+
+    models, methods = DREADDIT_MODELS, ["M0", "M1"]
+    degraded = list(DEGRADATION_STRENGTH)
+    bands = {
+        (model, condition, method): median_size_band(summary, model, condition, method, "c1")
+        for model in models
+        for condition in ["clean", *degraded]
+        for method in methods
+    }
+    band = bands[(models[0], "clean", "M1")]
+    assert set(bands.values()) == {band}, "c1 reference band differs between models / conditions"
+
+    arrows = pd.DataFrame(
+        [
+            {
+                "model": model,
+                "method": method,
+                "condition": condition,
+                "c1": lookup(summary, model, condition, method, "c1"),
+                "workload_per_1000_pi=0.1": lookup(summary, model, condition, method, "workload_per_1000_pi=0.1"),
+                "c1_band_low": band[0],
+                "c1_band_high": band[1],
+            }
+            for model in models
+            for method in methods
+            for condition in ["clean", "head_25"]
+        ]
+    )
+    table3 = pd.read_csv(TABLES / "table3_conformal.csv")
+    table3 = table3[table3["alpha"] == ALPHA].set_index(["model", "method", "scenario", "metric"])["median"]
+    for metric in ["c1", "workload_per_1000_pi=0.1"]:
+        expected = [table3.loc[(r.model, r.method, r.condition, metric)] for r in arrows.itertuples()]
+        assert_close(arrows[metric], expected, f"arrows {metric} != table3")
+    arrows.to_csv(FIGURES / "figure_quiet_failure_arrows.csv", index=False)
+    plot_quiet_failure_arrows(arrows, band, FIGURES / "figure_quiet_failure_arrows")
+
+    # Paired difference within seed and resplit, averaged over seeds per resplit, then median over resplits.
+    cells = []
+    for model in models:
+        rows = main_alpha_rows(dreaddit, model)
+        c1 = rows[rows["method"].isin(methods)].pivot(
+            index=["seed", "replicate", "condition"], columns="method", values="c1"
+        )
+        difference = (c1["M1"] - c1["M0"]).rename("difference").reset_index()
+        table = aggregate(difference[difference["condition"].isin(degraded)], ["condition"], metrics=["difference"])
+        cells.append(table.drop(columns="metric").assign(model=model))
+    cells = pd.concat(cells, ignore_index=True)
+    cells["c1_M1"] = [lookup(summary, r.model, r.condition, "M1", "c1") for r in cells.itertuples()]
+    cells["c1_band_low"], cells["c1_band_high"] = band
+    cells["below_band"] = cells["c1_M1"] < cells["c1_band_low"]
+    cells = cells.set_index(["model", "condition"]).loc[[(m, c) for m in models for c in degraded]].reset_index()
+    assert len(cells) == 70
+
+    # Head_25 column: Table 6 H3b (value string at 4 decimals, margin = -97.5% quantile).
+    hypotheses = pd.read_csv(TABLES / "table6_hypotheses.csv")
+    h3b = hypotheses[
+        (hypotheses["hypothesis"] == "H3b") & (hypotheses["quantity"] == "paired M1 - M0 c1: median [2.5%, 97.5%]")
+    ].set_index("scope")
+    head = cells[cells["condition"] == "head_25"].set_index("model")
+    for model in models:
+        r = head.loc[model]
+        text = f"{display_number(r['median'])} [{display_number(r['q025'])}, {display_number(r['q975'])}]"
+        assert text == h3b.loc[model, "value"], (model, text, h3b.loc[model, "value"])
+        assert_close(-r["q975"], h3b.loc[model, "margin"], f"{model} head_25 q975 != table6 margin")
+    # All 70 cells: band mass = c1(M0) - c1(M1) of the band decomposition table (seed-averaged rows).
+    decomposition = pd.read_csv(TABLES / "appendix_band_decomposition.csv")
+    decomposition = decomposition[
+        (decomposition["dataset"] == "dreaddit")
+        & (decomposition["seed"] == "seed-averaged")
+        & (decomposition["metric"] == "band_mass")
+    ].set_index(["model", "condition"])
+    keys = list(zip(cells["model"], cells["condition"]))
+    assert_close(cells["median"], -decomposition.loc[keys, "median"], "cells != -band_mass median")
+    assert_close(cells["q025"], -decomposition.loc[keys, "q975"], "cells q025 != -band_mass q975")
+    assert_close(cells["q975"], -decomposition.loc[keys, "q025"], "cells q975 != -band_mass q025")
+    # Band markers: M1 median c1 and band as in the figure-4 CSVs.
+    for model in models:
+        name = "figure4_degradation_distilbert" if model == "distilbert" else f"appendix_figure4_degradation_{model}"
+        figure4 = pd.read_csv(FIGURES / f"{name}.csv")
+        figure4 = figure4[(figure4["method"] == "M1") & (figure4["metric"] == "c1")].drop_duplicates("condition")
+        figure4 = figure4.set_index("condition").loc[degraded]
+        part = cells[cells["model"] == model]
+        assert_close(part["c1_M1"], figure4["median"], f"{model} M1 c1 != figure 4")
+        assert_close(part["c1_band_low"], figure4["band_low"], f"{model} band != figure 4")
+        assert_close(part["c1_band_high"], figure4["band_high"], f"{model} band != figure 4")
+    cells.to_csv(FIGURES / "figure_gap_heatmap.csv", index=False)
+    plot_gap_heatmap(cells, FIGURES / "figure_gap_heatmap")
 
 
 def build(dreaddit: dict, sdcnl: dict) -> None:
@@ -1065,6 +1173,7 @@ def build(dreaddit: dict, sdcnl: dict) -> None:
     follow_up_analyses(dreaddit, *matched_workload_analyses(dreaddit))
     natural_shift_analyses(dreaddit)
     cut_not_short_figure()
+    quiet_failure_figures(dreaddit, summary)
 
     (FIGURES / "captions.md").write_text(CAPTIONS, encoding="utf-8")
     (TABLES / "captions.md").write_text(TABLE_CAPTIONS, encoding="utf-8")
