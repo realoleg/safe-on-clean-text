@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -26,6 +27,8 @@ COLUMNS = ["model", "condition", "method", "alpha", "class", "metric", "median",
 CHANGE_COLUMNS = ["change", "change_q025", "change_q975"]
 # Shares are multiples of 1 / n. This only absorbs float error, so that exactly 20 points count as 20.
 FLOAT_ERROR = 1e-9
+
+logger = logging.getLogger(__name__)
 
 Replicates = list[tuple[np.ndarray, np.ndarray]]
 
@@ -133,14 +136,11 @@ def summary_table(metrics: pd.DataFrame) -> pd.DataFrame:
     return table.reset_index()
 
 
-def model_table(
-    runs: dict[str, pd.DataFrame], pool: pd.DataFrame, replicates: Replicates, conditions: list[str], **settings: Any
-) -> pd.DataFrame:
+def model_table(by_seed: dict[str, dict[str, pd.DataFrame]], conditions: list[str]) -> pd.DataFrame:
     """
-    Tidy table of one model from the predictions of its runs, one per seed.
+    Tidy table of one model from the `resplit_metrics` of its runs, one per seed.
     """
 
-    by_seed = {seed: resplit_metrics(run, pool, replicates, conditions, **settings) for seed, run in runs.items()}
     tables = []
     for name in next(iter(by_seed.values())):
         metrics = pd.concat([parts[name].assign(seed=seed) for seed, parts in by_seed.items()], ignore_index=True)
@@ -179,50 +179,47 @@ def decide(table: pd.DataFrame, rule: dict[str, Any], both: str = "both") -> dic
     return {"replicates": n_met >= rule["min_models"], "models_met": n_met, "models": models}
 
 
-def load_runs(runs_dir: Path, model: str) -> dict[str, pd.DataFrame]:
+def run_paths(config: dict, model: str) -> list[Path]:
     """
-    Predictions of every seed (LLMs: the prompt) of one model.
+    Stored predictions of one model, one file per seed (LLMs: the prompt).
     """
 
+    runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
     paths = sorted((runs_dir / model).glob("seed_*/predictions.csv.gz"))
     if not paths:
         raise FileNotFoundError(f"no predictions in {runs_dir / model}")
-    return {path.parent.name: pd.read_csv(path) for path in paths}
+    return paths
 
 
-def stored_model_table(
-    model: str, runs_dir: Path, pool: pd.DataFrame, replicates: Replicates, conditions: list[str], **settings: Any
-) -> pd.DataFrame:
-    return model_table(load_runs(runs_dir, model), pool, replicates, conditions, **settings).assign(model=model)
+def stored_run_metrics(path: Path, **settings: Any) -> dict[str, pd.DataFrame]:
+    return resplit_metrics(pd.read_csv(path), **settings)
 
 
-def answers_table(
-    config: dict, models: list[str], group_column: str | None = None, n_replicates: int | None = None
-) -> pd.DataFrame:
+def answers_table(config: dict, models: list[str], n_replicates: int | None = None) -> pd.DataFrame:
     """
-    The tidy table for stored runs of one dataset: one row per (model, condition, method, alpha, class, metric). Models are
+    The tidy table for stored runs of one dataset: one row per (model, condition, method, alpha, class, metric). Runs are
     independent, so they are evaluated in parallel processes.
     """
 
     evaluation = config["evaluation"]
-    subgroup = evaluation.get("subgroup_column")
-    pool = load_pool(
-        Path(config["data"]["processed_dir"]),
-        config["data"]["pool_splits"],
-        group_column or evaluation["group_column"],
-        [subgroup] if subgroup else [],
-    )
+    pool = load_pool(config)
     replicates = make_replicates(pool, int(n_replicates or evaluation["n_replicates"]), int(config["seed"]))
-    one_model = partial(
-        stored_model_table,
-        runs_dir=Path(config["paths"]["runs_dir"]) / config["data"]["name"],
+    conditions = all_conditions(config)
+    paths = {model: run_paths(config, model) for model in models}
+    one_run = partial(
+        stored_run_metrics,
         pool=pool,
         replicates=replicates,
-        conditions=all_conditions(config),
+        conditions=conditions,
         alphas=[float(alpha) for alpha in config["conformal"]["alpha_values"]],
         risk_share=float(evaluation["queue_risk_share"]),
-        subgroup=subgroup,
+        subgroup=evaluation.get("subgroup_column"),
     )
+    tables = []
     with ProcessPoolExecutor(max_workers=int(evaluation["workers"])) as executor:
-        tables = list(executor.map(one_model, models))
+        runs = executor.map(one_run, [path for model in models for path in paths[model]])
+        for model in models:
+            by_seed = {path.parent.name: next(runs) for path in paths[model]}
+            tables.append(model_table(by_seed, conditions).assign(model=model))
+            logger.info("%s: %s", config["data"]["name"], model)
     return pd.concat(tables, ignore_index=True)[[*COLUMNS, *CHANGE_COLUMNS]]

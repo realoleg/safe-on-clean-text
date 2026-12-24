@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import numpy as np
@@ -14,7 +15,8 @@ from safe_on_clean_text.conformal.metrics import (
     triage_frame,
 )
 from safe_on_clean_text.evaluation.resplits import available_conditions, pool_frames
-from safe_on_clean_text.provenance import timestamp
+
+logger = logging.getLogger(__name__)
 
 CLASS_INDICATORS = [name for name in INDICATORS if name != "covered"]
 LONG_METRICS = (
@@ -37,7 +39,11 @@ def evaluate_run(
     """
 
     conditions = available_conditions(predictions, conditions)
-    frames = pool_frames(predictions, pool, conditions)
+    # Only the columns the sets need: rows are taken from these frames thousands of times.
+    frames = {
+        condition: frame[["label", "score_0", "score_1"]]
+        for condition, frame in pool_frames(predictions, pool, conditions).items()
+    }
 
     rows: list[dict[str, Any]] = []
     for replicate, (calibration_positions, test_positions) in enumerate(replicates):
@@ -71,7 +77,7 @@ def evaluate_run(
                     )
 
         if (replicate + 1) % 100 == 0:
-            print(f"[{timestamp()}] resplit {replicate + 1}/{len(replicates)}", flush=True)
+            logger.info("resplit %d/%d", replicate + 1, len(replicates))
 
     return pd.DataFrame(rows)
 

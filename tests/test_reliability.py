@@ -1,12 +1,11 @@
 import pandas as pd
 import pytest
-from conftest import REPO, requires_prepared_data
+from conftest import REPO
 
 from safe_on_clean_text.reliability import reliability_report
 
 PREDICTIONS = REPO / "results/runs/dreaddit/distilbert/seed_42/predictions.csv.gz"
 N = 5
-pytestmark = requires_prepared_data
 
 
 @pytest.fixture(scope="module")

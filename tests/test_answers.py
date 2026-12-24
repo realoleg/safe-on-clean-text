@@ -12,6 +12,7 @@ from safe_on_clean_text.evaluation.answers import (
     model_table,
     paired_change,
     queue_per_1000,
+    resplit_metrics,
     subgroup_replicates,
 )
 from safe_on_clean_text.evaluation.resplits import make_replicates
@@ -19,6 +20,11 @@ from safe_on_clean_text.evaluation.resplits import make_replicates
 RULE = load_config(str(REPO / "configs/toxicchat.yaml"))["decision_rule"]
 CONDITIONS = ["clean", "head_25"]
 SETTINGS = {"alphas": [0.1], "risk_share": 0.073}
+
+
+def run_table(runs: dict[str, pd.DataFrame], pool: pd.DataFrame, replicates: list, **settings) -> pd.DataFrame:
+    by_seed = {seed: resplit_metrics(run, pool, replicates, CONDITIONS, **settings) for seed, run in runs.items()}
+    return model_table(by_seed, CONDITIONS)
 
 
 def table(changes: dict[str, tuple[float, float]]) -> pd.DataFrame:
@@ -111,11 +117,11 @@ def example(rng) -> tuple[pd.DataFrame, pd.DataFrame]:
 def test_table_shares_add_up_and_changes_on_clean_are_zero(example):
     pool, predictions = example
     replicates = make_replicates(pool, 5, seed=0)
-    out = model_table({"seed_a": predictions}, pool, replicates, CONDITIONS, subgroup="mark", **SETTINGS)
+    out = run_table({"seed_a": predictions}, pool, replicates, subgroup="mark", **SETTINGS)
     assert set(out["class"]) == {"risk", "safe", "all", "risk_mark", "risk_no_mark"}
     assert not out.duplicated(["condition", "method", "alpha", "class", "metric"]).any()
     assert (out.loc[out["condition"] == "clean", ["change", "change_q025", "change_q975"]] == 0).all(axis=None)
-    one = model_table({"seed_a": predictions}, pool, replicates[:1], CONDITIONS, subgroup="mark", **SETTINGS)
+    one = run_table({"seed_a": predictions}, pool, replicates[:1], subgroup="mark", **SETTINGS)
     values = one.set_index(["method", "condition", "class", "metric"])["median"].sort_index()
     for method in ["M1", "M3"]:
         for condition in CONDITIONS:
@@ -128,7 +134,7 @@ def test_table_shares_add_up_and_changes_on_clean_are_zero(example):
 
 def test_calibration_on_the_same_cut_keeps_sensitivity_and_needs_a_longer_queue(example):
     pool, predictions = example
-    out = model_table({"a": predictions}, pool, make_replicates(pool, 200, seed=0), CONDITIONS, **SETTINGS)
+    out = run_table({"a": predictions}, pool, make_replicates(pool, 200, seed=0), **SETTINGS)
     value = out.set_index(["condition", "method", "class", "metric"])["median"].sort_index()
     assert value["clean", "M3"].equals(value["clean", "M1"])
     assert value["head_25", "M1", "risk", "sensitivity"] < 0.8
@@ -141,7 +147,7 @@ def test_seeds_are_averaged_within_a_resplit(example):
     replicates = make_replicates(pool, 1, seed=0)
     other = predictions.assign(logit_stress=-predictions["logit_stress"])
     tables = [
-        model_table(runs, pool, replicates, CONDITIONS, **SETTINGS)["median"].to_numpy()
+        run_table(runs, pool, replicates, **SETTINGS)["median"].to_numpy()
         for runs in [{"a": predictions}, {"b": other}, {"a": predictions, "b": other}]
     ]
     np.testing.assert_allclose(tables[2], (tables[0] + tables[1]) / 2)

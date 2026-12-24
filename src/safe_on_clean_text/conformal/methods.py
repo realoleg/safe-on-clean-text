@@ -40,5 +40,5 @@ def predict_sets(calibration: pd.DataFrame, test: pd.DataFrame, method: str, alp
     else:
         thresholds = [conformal_threshold(scores, alpha)]
 
-    test_scores = test[["score_0", "score_1"]].to_numpy(dtype=np.float64)
+    test_scores = np.column_stack([test["score_0"].to_numpy(), test["score_1"].to_numpy()])
     return test_scores <= np.array(thresholds), int(np.isinf(thresholds).sum())

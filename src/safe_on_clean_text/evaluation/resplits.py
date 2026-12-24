@@ -8,18 +8,13 @@ import pandas as pd
 from safe_on_clean_text.conformal.scores import score_frame
 
 
-def load_pool(
-    data_dir: Path, pool_splits: list[str], group_column: str, extra_columns: list[str] | None = None
-) -> pd.DataFrame:
+def load_pool(config: dict) -> pd.DataFrame:
     """
-    The resplit pool: the rows of pool_splits in that order, with the columns the evaluation needs;
-    "group" = the column resplits keep together (post, author or near-identical messages); extra_columns are kept.
+    The resplit pool from its committed manifest (data/manifest.py), so no text is needed: id, group, label, split and the
+    subgroup column if the dataset has one. Resplits keep a group together (post, author or near-identical messages).
     """
 
-    pool = pd.concat(
-        [pd.read_csv(data_dir / f"{name}.csv").assign(split=name) for name in pool_splits], ignore_index=True
-    )
-    return pool.assign(group=pool[group_column])[["id", "group", "label", "split", *(extra_columns or [])]]
+    return pd.read_csv(Path(config["paths"]["manifests_dir"]) / f"{config['data']['name']}_pool.csv")
 
 
 def make_replicates(pool: pd.DataFrame, n_replicates: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:

@@ -68,14 +68,16 @@ def queue_metrics(
     the risk label or, with add_unsure, if "Can't tell" is its most likely answer.
     """
 
+    columns = ["label", "score_0", "score_1"]
     rows = []
     for condition, frame in frames.items():
         extra = unsure_first(frame) if add_unsure else np.zeros(len(frame), dtype=bool)
-        source = frame if method == "M3" else frames["clean"]
+        source, target = (frame if method == "M3" else frames["clean"])[columns], frame[columns]
         for replicate, (calibration, test) in enumerate(replicates):
-            risk = frame["label"].to_numpy()[test] == RISK_CLASS
+            calibration_rows, test_rows = source.iloc[calibration], target.iloc[test]
+            risk = test_rows["label"].to_numpy() == RISK_CLASS
             for alpha in alphas:
-                sets, _ = predict_sets(source.iloc[calibration], frame.iloc[test], method, alpha)
+                sets, _ = predict_sets(calibration_rows, test_rows, method, alpha)
                 in_queue = sets[:, RISK_CLASS] | extra[test]
                 sensitivity = in_queue[risk].mean()
                 queue = 1000 * (risk_share * sensitivity + (1 - risk_share) * in_queue[~risk].mean())
@@ -132,7 +134,7 @@ def prompt_tables(config: dict, n_replicates: int | None = None) -> dict[str, pd
 
     plan, evaluation = config["prompt_analysis"], config["evaluation"]
     runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
-    pool = load_pool(Path(config["data"]["processed_dir"]), config["data"]["pool_splits"], evaluation["group_column"])
+    pool = load_pool(config)
     replicates = make_replicates(pool, int(n_replicates or evaluation["n_replicates"]), int(config["seed"]))
     alphas = [float(alpha) for alpha in config["conformal"]["alpha_values"]]
     risk_share = float(evaluation["queue_risk_share"])

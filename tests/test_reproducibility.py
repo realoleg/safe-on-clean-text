@@ -45,5 +45,6 @@ def test_data_preparation_reproduces_the_committed_outputs(tmp_path):
         produced = tmp_path / "processed" / dataset
         for name in ["split_report.csv", "conditions_report.csv"]:
             assert same(produced / name, f"data/processed/{dataset}/{name}"), (dataset, name)
-    for name in ["dreaddit.csv", "sdcnl.csv", "toxicchat.csv", "checksums.sha256"]:
+    datasets = ["dreaddit", "sdcnl", "toxicchat"]
+    for name in [*(f"{d}{end}.csv" for d in datasets for end in ("", "_pool")), "checksums.sha256"]:
         assert same(tmp_path / "manifests" / name, f"data/manifests/{name}"), name

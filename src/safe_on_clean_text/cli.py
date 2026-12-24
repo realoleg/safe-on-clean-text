@@ -57,13 +57,13 @@ def answers(args: argparse.Namespace) -> None:
     config = load_config(args.config)
     runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
     models = args.models or sorted(path.name for path in runs_dir.iterdir() if path.is_dir())
-    table = answers_table(config, models, args.group_column, args.n_replicates)
+    table = answers_table(config, models, args.n_replicates)
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(output_dir / "answers.csv", index=False)
     meta = {
         "dataset": config["data"]["name"],
-        "group_column": args.group_column or config["evaluation"]["group_column"],
+        "group_column": config["evaluation"]["group_column"],
         "n_replicates": args.n_replicates or config["evaluation"]["n_replicates"],
         "commit": commit_hash(),
         "created_at": timestamp(),
@@ -141,7 +141,6 @@ def parser() -> argparse.ArgumentParser:
     with_config(answers_parser)
     answers_parser.add_argument("--output-dir", required=True, help="Folder for answers.csv and decision.json.")
     answers_parser.add_argument("--models", nargs="+", help="Run folders (default: all of the dataset).")
-    answers_parser.add_argument("--group-column", help="Column resplits keep together (default from the config).")
     answers_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
 
     prompts_parser = commands.add_parser(

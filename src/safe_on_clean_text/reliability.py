@@ -45,16 +45,8 @@ def reliability_report(
 
     config = load_config(config_path)
     evaluation = config["evaluation"]
-    data_dir = Path(config["data"]["processed_dir"])
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    pool_splits = config["data"]["pool_splits"]
-    missing_splits = [name for name in pool_splits if not (data_dir / f"{name}.csv").exists()]
-    if missing_splits:
-        raise FileNotFoundError(
-            f"{data_dir} lacks the prepared splits {missing_splits}; run `safe-on-clean-text prepare` first"
-        )
 
     predictions = pd.read_csv(predictions_path)
     missing = [column for column in REQUIRED_COLUMNS if column not in predictions.columns]
@@ -63,7 +55,7 @@ def reliability_report(
     if "clean" not in set(predictions["condition"]):
         raise ValueError("predictions file has no clean condition")
 
-    pool = load_pool(data_dir, pool_splits, evaluation["group_column"])
+    pool = load_pool(config)
     replicates = make_replicates(pool, int(n_replicates or evaluation["n_replicates"]), int(config["seed"]))
     long = evaluate_run(
         predictions,
