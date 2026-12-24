@@ -5,7 +5,8 @@ class. This repository measures what happens to that promise when the text is cu
 
 It holds the code, the stored predictions of seven models and the cached LLM answers for two public Reddit datasets:
 Dreaddit (posts labelled as stress) and SDCNL (posts labelled as suicidal ideation). The labels are not diagnoses, and
-this is not a clinical tool.
+this is not a clinical tool. A third dataset, ToxicChat (chatbot messages labelled as toxic), tests whether the finding
+holds elsewhere; the rule for that is fixed in [`docs/decision_rule.md`](docs/decision_rule.md).
 
 The first study, with all its analyses, tables and figures, is at tag `v1.0`.
 
@@ -20,16 +21,16 @@ uv run safe-on-clean-text prepare
 uv run safe-on-clean-text report results/runs/dreaddit/qwen_s_tok_P1/seed_P1/predictions.csv.gz --output-dir my_report
 ```
 
-`prepare` downloads both datasets at pinned versions and writes the splits and the degraded texts. `git status` should
+`prepare` downloads the datasets at pinned versions and writes the splits and the degraded texts. `git status` should
 stay clean afterwards.
 
 `report` evaluates one predictions file on 1,000 grouped resplits of calibration and test (`--n-replicates 50` for a
 quick look). It writes `long.parquet` (one row per resplit), `summary.csv` and `report.csv`. Add
-`--config configs/sdcnl.yaml` for SDCNL runs.
+`--config configs/sdcnl.yaml` or `--config configs/toxicchat.yaml` for runs on the other datasets.
 
 A predictions file needs one row per (id, split, condition) for all calibration and test ids, with the columns `id`,
 `split`, `condition`, `label` (1 = risk class), `n_words`, `prob_stress`, `logit_stress` and `logit_not_stress`. In
-both datasets "stress" in a column name means the risk class.
+every dataset "stress" in a column name means the risk class.
 
 ## Methods and metrics
 
@@ -39,8 +40,8 @@ both datasets "stress" in a column name means the risk class.
 | M1 | one threshold per class, calibrated on whole texts |
 | M3 | one threshold per class, calibrated on texts degraded in the same way as the test texts |
 
-All methods run at α = 0.10 and 0.05. The conditions are whole texts (`clean`), the first or last 75, 50 or 25% of the
-words (`head_*`, `tail_*`), word deletion (`del_*`) and typos (`typo_*`).
+All methods run at α = 0.10, 0.05 and 0.20. The conditions are whole texts (`clean`), the first or last 75, 50 or 25% of the
+words (`head_*`, `tail_*`), word deletion (`del_*`), typos (`typo_*`) and the first 160 characters (`chars_160`, ToxicChat only).
 
 c₀ and c₁ are the coverages of the non-risk and the risk class. The set {risk} flags a text, {not risk} dismisses it, and
 a full or empty set refers it to a human. Workload counts every text that is not dismissed, so it includes empty sets.
@@ -58,20 +59,24 @@ Not needed for the steps above. Encoders and local LLMs need Apple silicon.
 | `uv run safe-on-clean-text llm run --model gpt` | 1.5 h, about $1.50 |
 | `uv run safe-on-clean-text llm export` | seconds, turns cached answers into predictions |
 
-All of them use Dreaddit by default and take `--config configs/sdcnl.yaml`. Complete encoder runs are skipped and cached
+All of them use Dreaddit by default and take `--config configs/sdcnl.yaml`; the `llm` commands also take
+`--config configs/toxicchat.yaml`, where the models are `qwen`, `gemma`, `gpt`, `deepseek`, `llamaguard` and
+`qwen3guard`. Complete encoder runs are skipped and cached
 LLM answers are not requested again, so nothing is trained or called for the runs stored here. `train baselines` and
 `llm export` write over the stored files. Encoder training on Apple GPUs is not bit-identical between runs.
 
-`llm preflight` checks on 50 validation posts that a model answers Yes or No. GPT needs `OPENAI_API_KEY` and
-MentalRoBERTa, a gated model, needs `HF_TOKEN`. Put them in `.env`, see `.env.example`.
+`llm preflight` checks on a few texts outside the pool that a model answers in the expected form. GPT needs
+`OPENAI_API_KEY`, DeepSeek `DEEPSEEK_API_KEY`, and the gated MentalRoBERTa and Llama Guard `HF_TOKEN`. Put them in
+`.env`, see `.env.example`.
 
 ## Layout
 
 | Path | Content |
 | --- | --- |
 | `src/safe_on_clean_text/` | the package and the command line |
-| `configs/` | all settings; `sdcnl.yaml` extends `dreaddit.yaml` |
-| `data/manifests/` | ids of every split and checksums of the generated files |
+| `configs/` | all settings; `sdcnl.yaml` and `toxicchat.yaml` extend `dreaddit.yaml` |
+| `docs/decision_rule.md` | definitions and the rule for ToxicChat, fixed before its runs |
+| `data/manifests/` | ids of every split (ToxicChat: also labels and groups) and checksums of the generated files |
 | `data/processed/<dataset>/` | data reports; the texts are written here by `prepare` and never committed |
 | `results/runs/<dataset>/<model>/seed_<seed>/` | predictions and `run_meta.json` of every run |
 | `results/llm/<dataset>/cache/` | LLM answers, stored under a hash of the request |
@@ -84,7 +89,8 @@ repeats the data preparation from scratch.
 
 ## Models and data
 
-The code loads the Hugging Face models by name. These revisions were read from the local cache after the runs.
+Every Hugging Face model is pinned to a revision in `configs/`. Those of the first five models were read from the local
+cache after the runs.
 The cache also held a second MentalRoBERTa snapshot (`115edd28`), downloaded seconds before the one below.
 
 | Model | Source | Revision |
@@ -95,8 +101,12 @@ The cache also held a second MentalRoBERTa snapshot (`115edd28`), downloaded sec
 | Qwen3-4B, 4-bit | `mlx-community/Qwen3-4B-Instruct-2507-4bit` | `50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b` |
 | Gemma 4 E4B, 4-bit | `mlx-community/gemma-4-e4b-it-OptiQ-4bit` | `e1404a83551b6eb571dc5fb0de93e52310399bcd` |
 | GPT-4.1 mini | OpenAI API | `gpt-4.1-mini-2025-04-14` |
+| DeepSeek V4 Pro | DeepSeek API | `deepseek-v4-pro` (not dated) |
+| Llama Guard 3 1B | `meta-llama/Llama-Guard-3-1B` | `acf7aafa60f0410f8f42b1fa35e077d705892029` |
+| Qwen3Guard 0.6B | `Qwen/Qwen3Guard-Gen-0.6B` | `fada3b2f655b89601929198343c94cd2f64d93cc` |
 
 Dreaddit (Turcan and McKeown, 2019) comes from `asmaab/dreaddit` on Hugging Face, whose card declares no licence. SDCNL
-(Haque et al., 2021) comes from the authors' GitHub repository, which has no licence file. MentalRoBERTa is CC BY-NC 4.0.
+(Haque et al., 2021) comes from the authors' GitHub repository, which has no licence file. ToxicChat (Lin et al., 2023)
+comes from `lmsys/toxic-chat` on Hugging Face under CC BY-NC 4.0, the licence of MentalRoBERTa as well.
 
 The code is under the MIT licence ([`LICENSE`](LICENSE)). To cite it, use [`CITATION.cff`](CITATION.cff).

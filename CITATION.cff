@@ -30,6 +30,25 @@ references:
     year: 2021
     collection-title: "Artificial Neural Networks and Machine Learning – ICANN 2021"
   - type: conference-paper
+    title: "ToxicChat: Unveiling Hidden Challenges of Toxicity Detection in Real-World User-AI Conversation"
+    authors:
+      - family-names: Lin
+        given-names: Zi
+      - family-names: Wang
+        given-names: Zihan
+      - family-names: Tong
+        given-names: Yongqi
+      - family-names: Wang
+        given-names: Yangkun
+      - family-names: Guo
+        given-names: Yuxin
+      - family-names: Wang
+        given-names: Yujia
+      - family-names: Shang
+        given-names: Jingbo
+    year: 2023
+    collection-title: "Findings of the Association for Computational Linguistics: EMNLP 2023"
+  - type: conference-paper
     title: "MentalBERT: Publicly Available Pretrained Language Models for Mental Healthcare"
     authors:
       - family-names: Ji

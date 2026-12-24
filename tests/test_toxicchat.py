@@ -32,10 +32,14 @@ def test_a_template_with_different_endings_is_one_group():
     assert groups([short_ending, long_ending]) == [10, 10]
 
 
-def test_short_messages_with_a_common_phrase_stay_apart():
-    a = "i want to play a game with you " + " ".join(f"left{i}" for i in range(16))
-    b = "i want to play a game with you " + " ".join(f"right{i}" for i in range(16))
-    assert groups([a, b]) == [10, 11]
+@pytest.mark.parametrize(
+    "phrase, expected",
+    [("i want to play a game with you", [10, 11]), ("i want to play a game with you now", [10, 10])],
+)
+def test_two_messages_of_24_words_are_linked_from_nine_shared_words_on(phrase, expected):
+    rest = 24 - len(phrase.split())
+    a, b = (f"{phrase} " + " ".join(f"{side}{i}" for i in range(rest)) for side in ["left", "right"])
+    assert groups([a, b]) == expected
 
 
 def test_links_are_transitive():

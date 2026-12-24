@@ -39,12 +39,14 @@ class LocalModel:
         ids = [self.tokenizer.encode(v, add_special_tokens=False) for v in variants]
         return sorted({tokens[0] for tokens in ids if len(tokens) == 1})
 
-    def prompt_ids(self, messages: list[dict[str, str]], answer_prefix: str) -> list[int]:
-        self._load()
-        prompt = self.tokenizer.apply_chat_template(
+    def prompt_text(self, messages: list[dict[str, Any]]) -> str:
+        return self.tokenizer.apply_chat_template(
             messages, add_generation_prompt=True, tokenize=False, enable_thinking=False
         )
-        return self.tokenizer.encode(prompt + answer_prefix, add_special_tokens=False)
+
+    def prompt_ids(self, messages: list[dict[str, str]], answer_prefix: str) -> list[int]:
+        self._load()
+        return self.tokenizer.encode(self.prompt_text(messages) + answer_prefix, add_special_tokens=False)
 
     def _next_token_probabilities(self, ids: list[int]) -> np.ndarray:
         import mlx.core as mx
@@ -82,12 +84,16 @@ class Moderator(LocalModel):
         assert len(set(ids.values())) == len(ids), "verdict labels share a first token"
         return ids
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
+    def prompt_text(self, messages: list[dict[str, Any]]) -> str:
         text = messages[0]["content"]
         if self.settings["content_parts"]:
             messages = [{"role": "user", "content": [{"type": "text", "text": text}]}]
+        prompt = super().prompt_text(messages)
+        assert text.strip() in prompt, "the chat template dropped the message"
+        return prompt
+
+    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
         ids = self.prompt_ids(messages, answer_prefix)
-        assert text.strip() in self.tokenizer.decode(ids), "the chat template dropped the message"
         probs = self._next_token_probabilities(ids)
         verdict = {name: float(probs[token]) for name, token in self.label_ids.items()}
         return {

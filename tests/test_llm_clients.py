@@ -59,10 +59,18 @@ def test_moderators_get_the_bare_message_and_llms_the_prompt():
 
 def test_moderator_refuses_a_prompt_without_the_message():
     moderator = Moderator(TOXICCHAT["model_settings"]["llamaguard"], TOXICCHAT)
-    moderator.prompt_ids = lambda messages, prefix: [1, 2]
-    moderator.tokenizer = SimpleNamespace(decode=lambda ids: "a template that lost it")
+    # Like Llama Guard's template: only messages given as parts are rendered.
+    render = SimpleNamespace(
+        apply_chat_template=lambda messages, **_: "".join(
+            part["text"] for part in messages[0]["content"] if "text" in part
+        )
+    )
+    moderator.tokenizer = render
+    messages = [{"role": "user", "content": "the message"}]
+    assert moderator.prompt_text(messages) == "the message"
+    moderator.settings = {**moderator.settings, "content_parts": False}
     with pytest.raises(AssertionError, match="dropped the message"):
-        moderator.s_tok([{"role": "user", "content": "the message"}], "")
+        moderator.prompt_text(messages)
 
 
 @pytest.mark.parametrize("model, reasoning_tokens", [("deepseek-v5", 0), ("deepseek-v4-pro", 3)])
