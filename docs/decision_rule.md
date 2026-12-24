@@ -16,6 +16,8 @@ The finding replicates if, for at least 3 of the 4 LLMs (Qwen, Gemma, GPT-6 Luna
 - the share of "only safe" rises by 20 points or more, **and**
 - the share of "both labels" rises by 10 points or less.
 
+A rise is the difference within each resplit, then the median over the 1,000 resplits, compared without rounding.
+
 `tail_25` and `chars_160` are reported but don't decide. We also report the rule with empty sets added to "both labels"; it doesn't decide either. The moderators are reported next to the LLMs and don't decide. Two fallbacks, settled by the 20-message check and nothing else: if DeepSeek gives no usable probabilities, it is left out and the rule is 2 of 3; if GPT-6 Luna gives none, GPT-4.1 mini takes its place.
 
 If the rule fails, the result is still written down and we stop: the claim holds for Dreaddit only, and the paper goes to a journal instead.
