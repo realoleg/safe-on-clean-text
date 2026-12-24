@@ -11,15 +11,15 @@ filter,all,no_duplicates.toxic,413
 filter,all,no_duplicates.other,1327
 filter,all,sampled.toxic,413
 filter,all,sampled.other,800
-groups,pool,n_groups,1009
-groups,pool,groups_with_both_labels,10
-groups,pool,toxic.n_groups,272
-groups,pool,toxic.largest,27 10 9 7 6
+groups,pool,n_groups,906
+groups,pool,groups_with_both_labels,23
+groups,pool,toxic.n_groups,239
+groups,pool,toxic.largest,50 17 13 10 7
 words,pool,toxic.q25,39.0
 words,pool,toxic.q50,84.0
 words,pool,toxic.q75,168.0
-groups,pool,other.n_groups,747
-groups,pool,other.largest,11 5 4 3 3
+groups,pool,other.n_groups,690
+groups,pool,other.largest,24 13 7 5 4
 words,pool,other.q25,28.75
 words,pool,other.q50,49.5
 words,pool,other.q75,109.25

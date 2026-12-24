@@ -6,14 +6,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from datasets import load_dataset
-from scipy.sparse import coo_matrix, triu
+from scipy.sparse import coo_matrix, csr_matrix, diags, triu
 from scipy.sparse.csgraph import connected_components
 from sklearn.feature_extraction.text import CountVectorizer
 
 from safe_on_clean_text.data.dreaddit import normalize_text_key
 from safe_on_clean_text.text import word_count
 
-COLUMNS = ["id", "conv_id", "group", "label", "text"]
+COLUMNS = ["id", "conv_id", "group", "group_old", "label", "text"]
 LABEL_NAMES = {1: "toxic", 0: "other"}
 
 
@@ -46,14 +46,39 @@ def deduplicate(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return consistent, consistent[~key[consistent.index].duplicated()]
 
 
-def near_pairs(texts: pd.Series, n: int) -> pd.DataFrame:
+def word_sequences(texts: pd.Series, n: int) -> csr_matrix:
     """
-    Every pair of texts that shares a sequence of n words: positions a < b and similarity = shared distinct sequences /
-    sequences of the shorter text. Case and punctuation are ignored. The share of the shorter text, unlike Jaccard,
-    stays high when a template is followed by a long different ending.
+    Texts x distinct sequences of n words, 1 if the text has the sequence. Case and punctuation are ignored.
     """
 
-    counts = CountVectorizer(token_pattern=r"\w+", ngram_range=(n, n), binary=True, dtype=np.int32).fit_transform(texts)
+    return CountVectorizer(token_pattern=r"\w+", ngram_range=(n, n), binary=True, dtype=np.int32).fit_transform(texts)
+
+
+def template_pairs(texts: pd.Series, n: int) -> pd.DataFrame:
+    """
+    Every pair of texts that shares a sequence of n words: positions a < b and similarity = weight of the shared
+    sequences / square root of the weight of the lighter text. A sequence found in k of N texts weighs log(N / k), so
+    stock phrases count little. The square root lies between the shared amount, which would link long texts by chance, and
+    the shared part, which would miss long templates with many changes.
+    """
+
+    counts = word_sequences(texts, n)
+    weights = np.log(len(texts) / np.asarray(counts.sum(axis=0)).ravel())
+    totals = counts @ weights
+    shared = triu(counts @ diags(weights) @ counts.T, k=1).tocoo()
+    lighter = np.minimum(totals[shared.row], totals[shared.col])
+    with np.errstate(invalid="ignore"):  # 0 / 0 if every sequence of a text is in all texts
+        similarity = np.nan_to_num(shared.data / np.sqrt(lighter))
+    return pd.DataFrame({"a": shared.row, "b": shared.col, "similarity": similarity})
+
+
+def near_pairs(texts: pd.Series, n: int) -> pd.DataFrame:
+    """
+    The first rule, kept for group_old and the check messages. Every pair of texts that shares a sequence of n words:
+    positions a < b and similarity = shared distinct sequences / sequences of the shorter text.
+    """
+
+    counts = word_sequences(texts, n)
     sizes = np.asarray(counts.sum(axis=1)).ravel()
     shared = triu(counts @ counts.T, k=1).tocoo()
     similarity = shared.data / np.minimum(sizes[shared.row], sizes[shared.col])
@@ -107,14 +132,18 @@ def split_report(steps: dict[str, pd.DataFrame], splits: dict[str, pd.DataFrame]
 
 def border_pairs_text(frame: pd.DataFrame, pairs: pd.DataFrame, max_similarity: float, n_per_side: int) -> str:
     """
-    The pairs closest to the cut on both sides, with full texts, for reading.
+    The pairs closest to the cut on both sides, with full texts, for reading; below it also only those in different
+    groups, the copies the rule could have missed.
     """
 
     linked = pairs["similarity"] > max_similarity
     above = pairs[linked].sort_values(["similarity", "a", "b"]).head(n_per_side)
-    below = pairs[~linked].sort_values(["similarity", "a", "b"], ascending=[False, True, True]).head(n_per_side)
+    unlinked = pairs[~linked].sort_values(["similarity", "a", "b"], ascending=[False, True, True])
+    group = frame["group"].to_numpy()
+    apart = unlinked[group[unlinked["a"]] != group[unlinked["b"]]].head(n_per_side)
+    below = unlinked.head(n_per_side)
     lines = [f"# Pairs closest to the cut (linked if similarity > {max_similarity})"]
-    for title, side in [("Linked", above), ("Not linked", below)]:
+    for title, side in [("Linked", above), ("Not linked", below), ("Not linked, different groups", apart)]:
         for pair in side.itertuples():
             a, b = frame.iloc[pair.a], frame.iloc[pair.b]
             same = "same group" if a["group"] == b["group"] else "different groups"
@@ -132,8 +161,8 @@ def prepare(config: dict) -> None:
 
     data, seed = config["data"], int(config["seed"])
     sizes = {1: int(data["max_toxic"]), 0: int(data["max_other"])}
-    near = data["near_identical"]
-    max_similarity = float(near["max_similarity"])
+    near, first_rule = data["near_identical"], data["near_identical_old"]
+    max_similarity, max_similarity_old = float(near["max_similarity"]), float(first_rule["max_similarity"])
     output_dir = Path(data["processed_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -144,18 +173,22 @@ def prepare(config: dict) -> None:
     consistent, unique = deduplicate(long)
     unique = unique.reset_index(drop=True)
 
-    pairs = near_pairs(unique["text"], int(near["n_words"]))
+    pairs = template_pairs(unique["text"], int(near["n_words"]))
     unique["group"] = group_ids(unique["id"], pairs, max_similarity)
+    pairs_old = near_pairs(unique["text"], int(first_rule["n_words"]))
+    unique["group_old"] = group_ids(unique["id"], pairs_old, max_similarity_old)
     pool = sample_per_class(unique, sizes, seed)
 
-    # Check messages: shorter than the pool allows and not linked to any message the pool was drawn from.
+    # Check messages: shorter than the pool allows and not linked to any message the pool was drawn from (first
+    # rule, so that they stay the ones that were checked).
     first, last = data["check_words"]
     short = deduplicate(annotated[words.between(first, last)])[1]
     both = pd.concat([unique, short], ignore_index=True)
-    links = near_pairs(both["text"], int(near["n_words"]))
-    links = links[(links["similarity"] > max_similarity) & (links["a"] < len(unique))]
+    links = near_pairs(both["text"], int(first_rule["n_words"]))
+    links = links[(links["similarity"] > max_similarity_old) & (links["a"] < len(unique))]
     free = short[~short["id"].isin(both["id"].iloc[links["b"]])]
-    check = sample_per_class(free.assign(group=free["id"]), dict.fromkeys(sizes, int(data["check_per_class"])), seed)
+    free = free.assign(group=free["id"], group_old=free["id"])
+    check = sample_per_class(free, dict.fromkeys(sizes, int(data["check_per_class"])), seed)
 
     splits = {"pool": pool, "check": check}
     for name, frame in splits.items():

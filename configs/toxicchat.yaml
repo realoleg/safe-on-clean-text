@@ -10,15 +10,17 @@ data:
   splits: [check, pool]
   pool_splits: [pool]
   degraded_splits: [check, pool]
-  manifest_columns: [id, conv_id, label, group]
+  manifest_columns: [id, conv_id, label, group, group_old]
   split: null
   # Human-annotated messages of the official train and test parts.
   min_words: 20
   max_toxic: 600
   max_other: 800
-  # Two messages are near-identical if they share more than this share of the shorter one's n-word sequences.
-  # Links are transitive. border_pairs.md shows the pairs closest to the cut.
-  near_identical: {n_words: 5, max_similarity: 0.2, n_border_pairs: 25}
+  # Two messages come from the same template if the rare n-word sequences they share weigh more than max_similarity
+  # (template_pairs). Links are transitive. border_pairs.md shows the pairs closest to the cut.
+  near_identical: {n_words: 3, max_similarity: 1.45, n_border_pairs: 25}
+  # The first rule: shared part of the shorter message's n-word sequences. It missed copies; group_old keeps its groups.
+  near_identical_old: {n_words: 5, max_similarity: 0.2}
   # Messages for the model check, outside the pool.
   check_words: [15, 19]
   check_per_class: 10

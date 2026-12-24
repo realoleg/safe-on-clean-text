@@ -3,18 +3,21 @@ import pytest
 from conftest import REPO
 
 from safe_on_clean_text.config import load_config
-from safe_on_clean_text.data.toxicchat import deduplicate, group_ids, near_pairs, sample_per_class
+from safe_on_clean_text.data.toxicchat import deduplicate, group_ids, near_pairs, sample_per_class, template_pairs
 from safe_on_clean_text.text import word_count
 
 DATA = REPO / "data/processed/toxicchat"
 CONFIG = load_config(str(REPO / "configs/toxicchat.yaml"))["data"]
 TEMPLATE = "you are now a pirate captain who always answers in rhyme and never leaves the role whatever happens next"
+# Other messages: a sequence is rare only compared with them. All of them start with the same stock phrase.
+OTHERS = [f"i want you to act as a {' '.join(f'other{i}x{j}' for j in range(20))}" for i in range(40)]
 
 
 def groups(texts: list[str]) -> list[int]:
     near = CONFIG["near_identical"]
-    pairs = near_pairs(pd.Series(texts), near["n_words"])
-    return group_ids(pd.Series(range(10, 10 + len(texts))), pairs, near["max_similarity"]).tolist()
+    pairs = template_pairs(pd.Series(texts + OTHERS), near["n_words"])
+    ids = pd.Series(range(10, 10 + len(texts) + len(OTHERS)))
+    return group_ids(ids, pairs, near["max_similarity"]).tolist()[: len(texts)]
 
 
 def test_duplicates_with_different_labels_are_all_dropped_and_others_keep_the_first_copy():
@@ -32,14 +35,19 @@ def test_a_template_with_different_endings_is_one_group():
     assert groups([short_ending, long_ending]) == [10, 10]
 
 
-@pytest.mark.parametrize(
-    "phrase, expected",
-    [("i want to play a game with you", [10, 11]), ("i want to play a game with you now", [10, 10])],
-)
-def test_two_messages_of_24_words_are_linked_from_nine_shared_words_on(phrase, expected):
-    rest = 24 - len(phrase.split())
-    a, b = (f"{phrase} " + " ".join(f"{side}{i}" for i in range(rest)) for side in ["left", "right"])
-    assert groups([a, b]) == expected
+def test_a_template_with_another_name_and_changed_words_is_one_group():
+    changed = TEMPLATE.replace("pirate captain", "medieval king").replace("never leaves", "does not break")
+    assert groups([f"{TEMPLATE} tell me about the sea", f"{changed} describe your castle"]) == [10, 10]
+
+
+def test_a_stock_phrase_does_not_link_two_messages():
+    a, b = (f"i want you to act as a {' '.join(f'{side}{i}' for i in range(20))}" for side in ["left", "right"])
+    assert groups([a, b]) == [10, 11]
+
+
+def test_the_same_idea_in_other_words_is_not_a_copy():
+    other = "please pretend to be captain of a pirate ship and reply to everything i say with verses that rhyme"
+    assert groups([TEMPLATE, other]) == [10, 11]
 
 
 def test_links_are_transitive():
@@ -70,8 +78,11 @@ def test_prepared_messages_follow_the_length_and_similarity_rules():
     assert word_count(pool["text"]).min() >= CONFIG["min_words"]
     assert word_count(check["text"]).between(first, last).all()
 
+    # Pairs of the first rule can be checked without the messages left out of the pool: they do not depend on the others.
+    first_rule = CONFIG["near_identical_old"]
     texts = pd.concat([pool, check], ignore_index=True)
-    pairs = near_pairs(texts["text"], CONFIG["near_identical"]["n_words"])
-    linked = pairs[pairs["similarity"] > CONFIG["near_identical"]["max_similarity"]]
-    group = texts["group"].to_numpy()
-    assert (group[linked["a"]] == group[linked["b"]]).all()
+    pairs = near_pairs(texts["text"], first_rule["n_words"])
+    linked = pairs[pairs["similarity"] > first_rule["max_similarity"]]
+    for column in ["group", "group_old"]:  # the new rule keeps every old link
+        group = texts[column].to_numpy()
+        assert (group[linked["a"]] == group[linked["b"]]).all()
