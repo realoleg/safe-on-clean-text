@@ -21,3 +21,22 @@ A rise is the difference within each resplit, then the median over the 1,000 res
 `tail_25` and `chars_160` are reported but don't decide. We also report the rule with empty sets added to "both labels"; it doesn't decide either. The moderators are reported next to the LLMs and don't decide. Two fallbacks, settled by the 20-message check and nothing else: if DeepSeek gives no usable probabilities, it is left out and the rule is 2 of 3; if GPT-6 Luna gives none, GPT-4.1 mini takes its place.
 
 If the rule fails, the result is still written down and we stop: the claim holds for Dreaddit only, and the paper goes to a journal instead.
+
+## Note of 24 December 2026: new splits
+
+Added after the decision. The rule above is unchanged.
+
+**What was wrong.** The resplits came from `StratifiedGroupKFold`, which places the largest groups first. On ToxicChat the largest group (74 messages, 50 of them toxic) was in calibration in all 1,000 resplits, and the next seven groups were in test in all 1,000.
+
+**The fix.** In every resplit each group goes to calibration or test with probability 1/2, independently, from one fixed seed. The same code draws the resplits of all three datasets.
+
+**The outcome is the same.** The finding replicated for 4 of 4 LLMs before and replicates for 4 of 4 after. Rises on toxic messages, `head_25` against `clean`, in points:
+
+| LLM | "Only safe", old splits | "Only safe", new splits | "Both labels", old splits | "Both labels", new splits |
+| --- | --- | --- | --- | --- |
+| Qwen | 36.2 | 34.1 | 4.8 | 3.7 |
+| Gemma | 45.4 | 42.8 | 0.0 | 2.3 |
+| GPT-4.1 mini | 41.5 | 44.4 | 4.8 | 2.6 |
+| DeepSeek | 45.9 | 43.8 | 1.4 | 1.4 |
+
+The first decision and its table are in `results/toxicchat/old_splits/`, the new ones in `results/toxicchat/`. `results/toxicchat/old_groups/` also uses the old splits.

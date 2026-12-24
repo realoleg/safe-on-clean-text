@@ -1,0 +1,75 @@
+{
+  "dataset": "toxicchat",
+  "group_column": "group",
+  "n_replicates": 1000,
+  "commit": "0bf7e6c387b272a2a3b9109f2041a7a50b82b0e4",
+  "created_at": "2026-12-24T16:35:56+04:00",
+  "rule": {
+    "replicates": true,
+    "models_met": 4,
+    "models": {
+      "qwen_s_tok_P1": {
+        "only_safe_rise": 0.36231884057971014,
+        "both_rise": 0.048309178743961345,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      },
+      "gemma_s_tok_P1": {
+        "only_safe_rise": 0.45410628019323673,
+        "both_rise": 0.0,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      },
+      "gpt_s_tok_P1": {
+        "only_safe_rise": 0.4154589371980676,
+        "both_rise": 0.04830917874396135,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      },
+      "deepseek_s_tok_P1": {
+        "only_safe_rise": 0.4589371980676329,
+        "both_rise": 0.014492753623188404,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      }
+    }
+  },
+  "empty_counts_as_both": {
+    "replicates": true,
+    "models_met": 4,
+    "models": {
+      "qwen_s_tok_P1": {
+        "only_safe_rise": 0.36231884057971014,
+        "both_or_empty_rise": 0.048309178743961345,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      },
+      "gemma_s_tok_P1": {
+        "only_safe_rise": 0.45410628019323673,
+        "both_or_empty_rise": 0.0,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      },
+      "gpt_s_tok_P1": {
+        "only_safe_rise": 0.4154589371980676,
+        "both_or_empty_rise": 0.04830917874396135,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      },
+      "deepseek_s_tok_P1": {
+        "only_safe_rise": 0.4589371980676329,
+        "both_or_empty_rise": 0.014492753623188408,
+        "first_condition": true,
+        "second_condition": true,
+        "meets_rule": true
+      }
+    }
+  }
+}

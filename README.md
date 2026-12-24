@@ -24,13 +24,13 @@ uv run safe-on-clean-text report results/runs/dreaddit/qwen_s_tok_P1/seed_P1/pre
 `prepare` downloads the datasets at pinned versions and writes the splits and the degraded texts. `git status` should
 stay clean afterwards.
 
-`report` evaluates one predictions file on 1,000 grouped resplits of calibration and test (`--n-replicates 50` for a
-quick look). It writes `long.parquet` (one row per resplit), `summary.csv` and `report.csv`. Add
+`report` evaluates one predictions file on 1,000 resplits of calibration and test (`--n-replicates 50` for a quick
+look). In every resplit each group (post, author or near-identical messages) goes to one side with probability 1/2. It writes `long.parquet` (one row per resplit), `summary.csv` and `report.csv`. Add
 `--config configs/sdcnl.yaml` or `--config configs/toxicchat.yaml` for runs on the other datasets.
 
 `answers` writes one table for all stored runs of a dataset: the shares of the four answers (only risk, only safe, both,
-empty), sensitivity, the queue per 1,000 texts and AUROC, each with its paired change against `clean`. For ToxicChat it
-also applies the decision rule.
+empty), sensitivity, the queue per 1,000 texts and AUROC, each with its paired change against `clean`. It has them for
+thresholds from whole texts (M1) and from texts cut the same way (M3). For ToxicChat it also applies the decision rule.
 
 ```shell
 uv run safe-on-clean-text answers --config configs/toxicchat.yaml --output-dir my_answers
@@ -87,7 +87,8 @@ LLM answers are not requested again, so nothing is trained or called for the run
 | `data/manifests/` | ids of every split (ToxicChat: also labels, groups and the jailbreak label) and checksums of the generated files |
 | `data/processed/<dataset>/` | data reports; the texts are written here by `prepare` and never committed |
 | `results/runs/<dataset>/<model>/seed_<seed>/` | predictions and `run_meta.json` of every run |
-| `results/toxicchat/` | the answers table and the decision; `old_groups/` repeats them with the first grouping rule |
+| `results/<dataset>/answers.csv` | the answers table of all stored runs |
+| `results/toxicchat/` | also the decision; `old_splits/` holds the first decision and its table, `old_groups/` the same with the first grouping rule (see the note in `docs/decision_rule.md`) |
 | `results/llm/<dataset>/cache/` | LLM answers, stored under a hash of the request |
 
 No committed file contains post text. The `run_meta.json` files are records of the original runs, so they can name

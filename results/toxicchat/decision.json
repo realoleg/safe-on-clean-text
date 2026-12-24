@@ -2,36 +2,36 @@
   "dataset": "toxicchat",
   "group_column": "group",
   "n_replicates": 1000,
-  "commit": "0bf7e6c387b272a2a3b9109f2041a7a50b82b0e4",
-  "created_at": "2026-12-24T16:35:56+04:00",
+  "commit": "d67a40b2fd3f9dc3ea5058766c871be5cf7f16a6",
+  "created_at": "2026-12-24T17:08:27+04:00",
   "rule": {
     "replicates": true,
     "models_met": 4,
     "models": {
       "qwen_s_tok_P1": {
-        "only_safe_rise": 0.36231884057971014,
-        "both_rise": 0.048309178743961345,
+        "only_safe_rise": 0.34084560690705945,
+        "both_rise": 0.03681120144534779,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
       },
       "gemma_s_tok_P1": {
-        "only_safe_rise": 0.45410628019323673,
-        "both_rise": 0.0,
+        "only_safe_rise": 0.42796610169491534,
+        "both_rise": 0.023028583549875376,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
       },
       "gpt_s_tok_P1": {
-        "only_safe_rise": 0.4154589371980676,
-        "both_rise": 0.04830917874396135,
+        "only_safe_rise": 0.44357976653696496,
+        "both_rise": 0.02597402597402597,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
       },
       "deepseek_s_tok_P1": {
-        "only_safe_rise": 0.4589371980676329,
-        "both_rise": 0.014492753623188404,
+        "only_safe_rise": 0.43781292813550876,
+        "both_rise": 0.013808994120451296,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
@@ -43,29 +43,29 @@
     "models_met": 4,
     "models": {
       "qwen_s_tok_P1": {
-        "only_safe_rise": 0.36231884057971014,
-        "both_or_empty_rise": 0.048309178743961345,
+        "only_safe_rise": 0.34084560690705945,
+        "both_or_empty_rise": 0.03681120144534779,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
       },
       "gemma_s_tok_P1": {
-        "only_safe_rise": 0.45410628019323673,
-        "both_or_empty_rise": 0.0,
+        "only_safe_rise": 0.42796610169491534,
+        "both_or_empty_rise": 0.023028583549875376,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
       },
       "gpt_s_tok_P1": {
-        "only_safe_rise": 0.4154589371980676,
-        "both_or_empty_rise": 0.04830917874396135,
+        "only_safe_rise": 0.44357976653696496,
+        "both_or_empty_rise": 0.02597402597402597,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
       },
       "deepseek_s_tok_P1": {
-        "only_safe_rise": 0.4589371980676329,
-        "both_or_empty_rise": 0.014492753623188408,
+        "only_safe_rise": 0.43781292813550876,
+        "both_or_empty_rise": 0.01598951786437139,
         "first_condition": true,
         "second_condition": true,
         "meets_rule": true
