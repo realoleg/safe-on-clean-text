@@ -1,70 +1,92 @@
-# Safe on Clean Text
+# The Guarantee Breaks, the Queue Shrinks
 
-Text screening with split conformal prediction. A threshold calibrated on whole texts promises to find 90% of the risk
-class. This repository measures what happens to that promise when the text is cut or damaged.
+Code, stored predictions and results of the paper *The Guarantee Breaks, the Queue Shrinks: Conformal LLM Screening on
+Truncated Text*.
 
-It holds the code, the stored predictions of eight models and the cached LLM answers for two public Reddit datasets:
-Dreaddit (posts labelled as stress) and SDCNL (posts labelled as suicidal ideation). The labels are not diagnoses, and
-this is not a clinical tool. A third dataset, ToxicChat (chatbot messages labelled as toxic), tests whether the finding
-holds elsewhere; the rule for that is fixed in [`docs/decision_rule.md`](docs/decision_rule.md).
+A screening system reads texts and sends the risky ones to a human queue. Split conformal prediction sets its threshold
+on whole texts and promises to find 90% of the risk class. We cut the texts and measure what happens to the promise.
 
-The first study, with all its analyses, tables and figures, is at tag `v1.0`.
+- On the first quarter of a text, four LLMs find between a third and a little over half of the risk texts.
+- The queue gets about two to four times shorter at the same time, so nothing warns the people behind it.
+- Calibration on texts cut in the same way keeps the promise, but the queue becomes longer than for whole texts.
 
-## Quick start
+The datasets are Dreaddit (Reddit posts labelled as stress), ToxicChat (chatbot messages labelled as toxic) and SDCNL
+(Reddit posts labelled as suicidal ideation). The labels are not diagnoses, and this is not a clinical tool.
 
-You need [uv](https://docs.astral.sh/uv/), about 2 GB of disk space and an internet connection. No GPU or API key is
-needed for these steps.
+## Rebuild the paper
+
+You need [uv](https://docs.astral.sh/uv/). No GPU, API key or dataset download is needed.
 
 ```shell
 uv sync
-uv run safe-on-clean-text prepare
-uv run safe-on-clean-text report results/runs/dreaddit/qwen_s_tok_P1/seed_P1/predictions.csv.gz --output-dir my_report
+uv run safe-on-clean-text paper
 ```
 
-`prepare` downloads the datasets at pinned versions and writes the splits and the degraded texts. `git status` should
-stay clean afterwards.
+This takes about 5 minutes on a MacBook Air M2 and writes every number, table and figure to `results/paper/` from the
+stored predictions, the human labels and the manifests. `git status` should stay clean. `paper --check` builds in a
+temporary folder and compares with the committed files. Numbers may differ in the last digits on other processors, which
+the check allows; figure files are identical on Apple silicon only.
 
-`report` evaluates one predictions file on 1,000 resplits of calibration and test (`--n-replicates 50` for a quick
-look). In every resplit each group (post, author or near-identical messages) goes to one side with probability 1/2. It writes `long.parquet` (one row per resplit), `summary.csv` and `report.csv`. Add
-`--config configs/sdcnl.yaml` or `--config configs/toxicchat.yaml` for runs on the other datasets.
-
-`answers` writes one table for all stored runs of a dataset: the shares of the four answers (only risk, only safe, both,
-empty), sensitivity, the queue per 1,000 texts and AUROC, each with its paired change against `clean`. It has them for
-thresholds from whole texts (M1) and from texts cut the same way (M3). For ToxicChat it also applies the decision rule.
-
-```shell
-uv run safe-on-clean-text answers --config configs/toxicchat.yaml --output-dir my_answers
-```
-
-`prompts` compares the LLM prompts on Dreaddit (`P1cut`, `P1neutral` and `P1unsure` in `configs/dreaddit.yaml`): a warning
-that the post may be cut off against a neutral line of the same kind, and the answer "Can't tell", also as a reason to put
-a post in the queue. It also compares the first and second answers of the API models to the same 100 posts.
-
-```shell
-uv run safe-on-clean-text prompts --output-dir my_prompts
-```
-
-A predictions file needs one row per (id, split, condition) for all calibration and test ids, with the columns `id`,
-`split`, `condition`, `label` (1 = risk class), `n_words`, `prob_stress`, `logit_stress` and `logit_not_stress`. In
-every dataset "stress" in a column name means the risk class.
-
-## Methods and metrics
-
-| Method | Calibration |
+| Path in `results/paper/` | Content |
 | --- | --- |
-| M0 | one threshold for all texts, calibrated on whole texts |
-| M1 | one threshold per class, calibrated on whole texts |
-| M3 | one threshold per class, calibrated on texts degraded in the same way as the test texts |
+| `figures/` | every figure as PDF and PNG, with the plotted numbers as CSV |
+| `tables/` | every table as tidy CSV |
+| `numbers.csv` | the numbers the text quotes: name, value, interval, counts, source |
+| `asset_list.csv` | every figure and table, its files and what it is built from |
 
-All methods run at α = 0.10, 0.05 and 0.20. The conditions are whole texts (`clean`), the first or last 75, 50 or 25% of the
-words (`head_*`, `tail_*`), word deletion (`del_*`), typos (`typo_*`) and the first 160 characters (`chars_160`, LLMs and moderators only).
+## How it works
 
-c₀ and c₁ are the coverages of the non-risk and the risk class. The set {risk} flags a text, {not risk} dismisses it, and
-a full or empty set refers it to a human. Workload counts every text that is not dismissed, so it includes empty sets.
+Each text gets one of four answers: only risk, only safe, both labels, or empty. A text is in the queue if its answer
+has the risk label. Sensitivity is the share of risk texts in the queue. The queue is counted per 1,000 texts, at a risk
+share of 10% (Reddit) or 7.3% (ToxicChat).
+
+| Threshold | In the code | Calibration |
+| --- | --- | --- |
+| whole texts | M1 | one threshold per class, from whole texts |
+| same cut | M3 | one threshold per class, from texts cut in the same way as the test texts |
+| | M0 | one threshold for both classes, from whole texts; only in `report` |
+
+Every value is the median over 1,000 random splits of the pool into calibration and test, with the 2.5-97.5% range.
+Texts of one post, one author or one message template always stay on the same side. The rule for ToxicChat was fixed
+before its runs, see [`docs/decision_rule.md`](docs/decision_rule.md).
+
+**Human labels.** Three raters read 180 excerpts of Dreaddit posts and said whether they see stress: "yes", "no" or
+"can't tell". `data/annotations/dreaddit_visibility.csv` has ids and answers, no text.
+The raters agree weakly on fragments (Fleiss' kappa 0.16), and the groups are small. They read another copy of Dreaddit,
+where some texts differ slightly from ours. Read the file as text: a spreadsheet turns the post id `887e64` into a number.
+
+## Where things are
+
+| Path | Content |
+| --- | --- |
+| `src/safe_on_clean_text/` | the package and the command line |
+| `configs/` | all settings; `paper.yaml` for the paper, one file per dataset |
+| `data/manifests/` | ids of every split, groups and labels of the pools, checksums of the generated files |
+| `data/processed/` | data reports; `prepare` writes the texts here, and they are never committed |
+| `results/runs/<dataset>/<model>/` | predictions and `run_meta.json` of every run |
+| `results/llm/<dataset>/` | cached LLM answers, stored under a hash of the request |
+| `results/<dataset>/` | full tables of `answers` and `prompts`; for ToxicChat also the decision |
+| `results/toxicchat/old_splits/`, `old_groups/` | the decision before the splits and the grouping were fixed |
+
+Column names say `stress` for the risk class in every dataset. `run_meta.json` files are records of the original runs, so
+they can name settings and commits that no longer exist. The first study is at tag `v1.0`.
+
+## Other commands
+
+| Command | What it does |
+| --- | --- |
+| `prepare` | downloads the datasets at pinned versions and writes splits and cut texts, < 1 min |
+| `report <predictions.csv.gz> --output-dir <folder>` | conformal metrics of one predictions file |
+| `answers --config <config> --output-dir <folder>` | answers, sensitivity, queue and AUROC of all stored runs of a dataset |
+| `prompts --output-dir <folder>` | the warning, "Can't tell" and repeated answers on Dreaddit |
+
+All start with `uv run safe-on-clean-text`. Checks:
+`uv run ruff check src tests && uv run ruff format --check src tests && uv run pytest`. `uv run pytest -m network`
+repeats the data preparation from scratch.
 
 ## Rebuild the predictions
 
-Not needed for the steps above. Encoders and local LLMs need Apple silicon.
+Not needed for the paper outputs. Run `prepare` first. Encoders and local LLMs need Apple silicon.
 
 | Command | Time (MacBook Air M2) |
 | --- | --- |
@@ -90,27 +112,6 @@ to the same whole posts. `P1unsure` runs have a column `prob_unsure`, the probab
 `OPENAI_API_KEY`, DeepSeek `DEEPSEEK_API_KEY`, and the gated MentalRoBERTa and Llama Guard `HF_TOKEN`. Put them in
 `.env`, see `.env.example`.
 
-## Layout
-
-| Path | Content |
-| --- | --- |
-| `src/safe_on_clean_text/` | the package and the command line |
-| `configs/` | all settings; `sdcnl.yaml` and `toxicchat.yaml` extend `dreaddit.yaml` |
-| `docs/decision_rule.md` | definitions and the rule for ToxicChat, fixed before its runs |
-| `data/manifests/` | ids of every split (ToxicChat: also labels, groups and the jailbreak label) and checksums of the generated files |
-| `data/processed/<dataset>/` | data reports; the texts are written here by `prepare` and never committed |
-| `results/runs/<dataset>/<model>/seed_<seed>/` | predictions and `run_meta.json` of every run |
-| `results/<dataset>/answers.csv` | the answers table of all stored runs |
-| `results/toxicchat/` | also the decision; `old_splits/` holds the first decision and its table, `old_groups/` the same with the first grouping rule (see the note in `docs/decision_rule.md`) |
-| `results/dreaddit/` | also the tables of `prompts` |
-| `results/llm/<dataset>/cache/` | LLM answers, stored under a hash of the request; `cache_repeat/` holds the second answers |
-
-No committed file contains post text. The `run_meta.json` files are records of the original runs, so they can name
-settings and commits that no longer exist.
-
-Checks: `uv run ruff check src tests && uv run ruff format --check src tests && uv run pytest`. `uv run pytest -m network`
-repeats the data preparation from scratch.
-
 ## Models and data
 
 Every Hugging Face model is pinned to a revision in `configs/`. Those of the first five models were read from the local
@@ -133,4 +134,5 @@ Dreaddit (Turcan and McKeown, 2019) comes from `asmaab/dreaddit` on Hugging Face
 (Haque et al., 2021) comes from the authors' GitHub repository, which has no licence file. ToxicChat (Lin et al., 2023)
 comes from `lmsys/toxic-chat` on Hugging Face under CC BY-NC 4.0, the licence of MentalRoBERTa as well.
 
-The code is under the MIT licence ([`LICENSE`](LICENSE)). To cite it, use [`CITATION.cff`](CITATION.cff).
+The code is under the MIT licence ([`LICENSE`](LICENSE)). The derived tables and the human labels are under CC BY 4.0. To
+cite this work, use [`CITATION.cff`](CITATION.cff).
