@@ -132,25 +132,20 @@ def draw_arrow(ax: Axes, start: np.ndarray, end: np.ndarray, model: str) -> None
     )
 
 
-def raise_overlaps(x: np.ndarray, gap: float) -> np.ndarray:
+def spread_row(x: np.ndarray, gap: float) -> np.ndarray:
     """
-    Row (0, 1, ...) of every marker so that markers of one row are at least `gap` apart.
+    Places for markers in one row, `gap` apart: the order and the mean of x stay the same.
     """
 
-    rows = np.zeros(len(x), dtype=int)
-    placed: list[int] = []
-    for i in np.argsort(x, kind="stable"):
-        while any(rows[j] == rows[i] and abs(x[j] - x[i]) < gap for j in placed):
-            rows[i] += 1
-        placed.append(i)
-    return rows
+    rank = np.argsort(np.argsort(x, kind="stable"))
+    return x.mean() + gap * (rank - rank.mean())
 
 
 def plot_wrong_way(points: pd.DataFrame, names: dict[str, str], output_path: Path) -> None:
     """
     Figure 1. Sensitivity against the queue, one panel per dataset. Per LLM an arrow from whole texts to cut texts, and
-    the queue that keeps the promise on cut texts (calibration on the same cut), as a target on the 0.90 line. Targets
-    that would overlap are moved up.
+    the queue that keeps the promise on cut texts (calibration on the same cut), as a dot on the 0.90 line. The markers
+    of these dots would overlap, so they stand in a row above the line, each joined to its dot.
     points: dataset, model, point (whole, cut, needed), queue, sensitivity.
     """
 
@@ -161,13 +156,14 @@ def plot_wrong_way(points: pd.DataFrame, names: dict[str, str], output_path: Pat
         for ax, dataset in zip(axes, datasets):
             ax.axhline(0.90, color=DARK_GREY, linestyle=":", linewidth=1.0)
             needed = np.array([place.loc[(dataset, model, "needed")].to_numpy() for model in models])
-            needed[:, 1] += 0.045 * raise_overlaps(needed[:, 0], gap=33)
-            for model, target in zip(models, needed):
+            for model, target, x in zip(models, needed, spread_row(needed[:, 0], gap=44)):
                 start, end = (place.loc[(dataset, model, point)].to_numpy() for point in ("whole", "cut"))
                 draw_arrow(ax, start, end, model)
                 draw_marker(ax, *start, model, 3.5, markeredgewidth=0.9)
-                draw_marker(ax, *target, model, 5.5, markeredgewidth=1.1)
-                ax.plot(*target, marker=".", markersize=1.5, color=MODEL_STYLES[model][0])
+                color = MODEL_STYLES[model][0]
+                ax.plot([x, target[0]], [0.96, target[1]], color=color, linewidth=0.7)
+                ax.plot(*target, marker=".", markersize=3, color=color)
+                draw_marker(ax, x, 0.96, model, 5.5, markeredgewidth=1.1)
             labels = [
                 (place.loc[(dataset, slice(None), "whole"), "queue"].mean(), 0.945, "whole text", "center", DARK_GREY),
                 (
@@ -177,7 +173,7 @@ def plot_wrong_way(points: pd.DataFrame, names: dict[str, str], output_path: Pat
                     "left",
                     DARK_GREY,
                 ),
-                (needed[:, 0].mean(), 0.80, "queue needed\nto find 90%\nin the first 25%", "center", MUTED_RED),
+                (needed[:, 0].mean(), 0.80, "queue needed\nto find 90%\nfrom the first 25%", "center", MUTED_RED),
             ]
             for x, y, text, ha, color in labels:
                 ax.text(x, y, text, ha=ha, va="center", fontsize=8.5, color=color)

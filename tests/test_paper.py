@@ -5,7 +5,7 @@ from conftest import REPO
 
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.paper.build import differences
-from safe_on_clean_text.paper.figures import plot_words_kept, plot_wrong_way, raise_overlaps
+from safe_on_clean_text.paper.figures import plot_words_kept, plot_wrong_way, spread_row
 
 PAPER = REPO / "results/paper"
 CONFIG = load_config(str(REPO / "configs/paper.yaml"))
@@ -91,6 +91,8 @@ def test_check_finds_changed_missing_and_new_files(tmp_path):
     assert differences(new, old) == ["changed.csv", "extra.csv", "figure.png", "gone.csv"]
 
 
-def test_overlapping_targets_move_up():
-    rows = raise_overlaps(np.array([603.0, 568.0, 556.0, 604.0]), gap=33)
-    assert rows.tolist() == [0, 1, 0, 1]
+def test_markers_in_a_row_keep_their_order_and_stand_apart():
+    x = np.array([603.0, 568.0, 556.0, 604.0])
+    row = spread_row(x, gap=44)
+    assert np.argsort(row).tolist() == np.argsort(x).tolist()
+    assert np.diff(np.sort(row)) == pytest.approx([44, 44, 44]) and row.mean() == pytest.approx(x.mean())
