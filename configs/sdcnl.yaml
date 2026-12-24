@@ -48,10 +48,4 @@ llm:
     - {prompts: [P1], conditions: all}
 
 evaluation:
-  # Resplits by author only; no domains, agreement or ensembles.
   group_column: "author_group"
-  protocols: [resplit]
-  methods: [M0, M1, M3, M3-mix, M5, B1]
-  ensemble_methods: []
-  group_types: []
-  jitter_runs: []

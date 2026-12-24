@@ -4,7 +4,7 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-from safe_on_clean_text.conformal.thresholds import conformal_rank, conformal_threshold, uncorrected_threshold
+from safe_on_clean_text.conformal.thresholds import conformal_rank, conformal_threshold
 
 
 @pytest.mark.parametrize("alpha", [0.1, 0.05])
@@ -34,10 +34,3 @@ def test_infinite_threshold_boundary(alpha):
     n_finite = math.ceil(1 / Fraction(str(alpha)) - 1)
     assert math.isinf(conformal_threshold(np.linspace(0, 1, n_finite - 1), alpha))
     assert math.isfinite(conformal_threshold(np.linspace(0, 1, n_finite), alpha))
-
-
-def test_uncorrected_threshold_has_no_finite_sample_correction():
-    scores = np.arange(1, 101, dtype=float)
-    assert uncorrected_threshold(scores, 0.1) == 90.0  # ceil(100 * 0.9) = 90
-    assert conformal_threshold(scores, 0.1) == 91.0  # ceil(101 * 0.9) = 91
-    assert math.isinf(uncorrected_threshold(np.array([]), 0.1))

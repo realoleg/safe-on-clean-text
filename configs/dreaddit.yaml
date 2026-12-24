@@ -62,22 +62,12 @@ conformal:
   # Scores s_y = log p_other - log p_y (same sets as LAC 1 - p_y).
   alpha_values: [0.1, 0.05]   # 0.10 main, 0.05 appendix
   prevalence_grid: [0.05, 0.10, 0.20, 0.35, 0.52]
-  # Appendix only: U(0, tie_jitter) added to the scores of evaluation.jitter_runs.
-  tie_jitter: 1.0e-9
 
 evaluation:
-  # resplit (main): grouped resplits of calibration ∪ test; official_test: bootstraps of calibration.
+  # Resplits of calibration ∪ test into two folds; rows with the same group_column stay together.
   n_replicates: 1000
-  protocols: [resplit, official_test]
-  methods: [M0, M1, M2, M3, M3-mix, M5, B1, B2]
-  # B3: these methods on the seed ensemble.
-  ensemble_methods: [M0, M1]
   group_column: post_id
-  # Per-group metrics on the first n_group_replicates only.
-  group_types: [domain, domain_class, agreement]
-  n_group_replicates: 200
   resplit_folds: 2
-  jitter_runs: [gpt_s_verb_P1, qwen_s_verb_P1, gemma_s_verb_P1, gpt_s_cons_P1]
 
 llm:
   models: [gpt, qwen, gemma]

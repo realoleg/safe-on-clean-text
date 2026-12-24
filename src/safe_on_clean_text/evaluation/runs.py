@@ -1,221 +1,85 @@
 from __future__ import annotations
 
-import time
 from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.stats import ks_2samp
 
-from safe_on_clean_text.conformal.calibration import fit_temperature, temperature_margin
-from safe_on_clean_text.conformal.methods import (
-    METHODS,
-    uncorrected_sets,
-    temperature_refusal_sets,
-    calibration_frame,
-    jitter_seed,
-    predict_sets,
-)
+from safe_on_clean_text.conformal.methods import METHODS, predict_sets
 from safe_on_clean_text.conformal.metrics import (
     INDICATORS,
-    group_summaries,
-    triage_frame,
     reference_band,
     reweight,
     summarize_indicators,
+    triage_frame,
 )
-from safe_on_clean_text.conformal.scores import score_frame, logit_margin, true_class_scores
-from safe_on_clean_text.evaluation.resplits import (
-    ensemble_predictions,
-    mix_for_conditions,
-    pool_frames,
-    available_conditions,
-)
+from safe_on_clean_text.evaluation.resplits import available_conditions, pool_frames
 from safe_on_clean_text.provenance import timestamp
 
-# Evaluation of one run (all replicates x conditions x methods x alphas) and the per-replicate table helpers;
-# used by safe_on_clean_text.evaluation.pipeline and by the public reliability_report.
 CLASS_INDICATORS = [name for name in INDICATORS if name != "covered"]
 LONG_METRICS = (
     ["n", "n_0", "n_1", "coverage", "c0", "c1", "sensitivity"]
     + CLASS_INDICATORS
     + [f"{name}_{label}" for name in CLASS_INDICATORS for label in [0, 1]]
 )
-GROUP_METRICS = [
-    "n",
-    "n_0",
-    "n_1",
-    "n_calibration",
-    "band_low",
-    "band_high",
-    "coverage",
-    "c0",
-    "c1",
-    "set_size",
-    "full",
-    "empty",
-    "workload",
-    "uncertainty_referral",
-    "sensitivity",
-]
-# Appendix tie-breaking variant (runs in evaluation.jitter_runs): every score-threshold method, as "<method>+jitter".
-JITTER_METHODS = [*METHODS, "B1"]
 
 
-def evaluate_run(task: dict[str, Any]) -> dict[str, Any]:
+def evaluate_run(
+    predictions: pd.DataFrame,
+    pool: pd.DataFrame,
+    replicates: list[tuple[np.ndarray, np.ndarray]],
+    conditions: list[str],
+    methods: list[str],
+    alphas: list[float],
+) -> pd.DataFrame:
     """
-    All replicates x conditions x methods x alphas of one run; writes its long and group tables (parquet).
+    Metrics of one run: one row per (replicate, condition, method, alpha). Conditions without predictions are skipped.
     """
 
-    start = time.perf_counter()
-    model, seed = task["model"], task["seed"]
-    if len(task["predictions_paths"]) > 1:
-        predictions = ensemble_predictions(task["predictions_paths"])
-    else:
-        predictions = pd.read_csv(task["predictions_paths"][0])
-    # LLM runs with four conditions use those conditions and the M3-mix draw over them.
-    conditions = available_conditions(predictions, task["conditions"])
-    mix_assignment = mix_for_conditions(
-        task["mix_assignment"], task["pool"], conditions, task["conditions"], task["base_seed"]
-    )
-    frames, mix = pool_frames(predictions, task["pool"], mix_assignment, conditions)
+    conditions = available_conditions(predictions, conditions)
+    frames = pool_frames(predictions, pool, conditions)
 
-    # B1 threshold and B2 temperature come from the clean validation split (outside the pool).
-    validation = score_frame(predictions[predictions["split"] == "validation"], task["validation_metadata"])
-    temperature = None
-    if "B2" in task["methods"]:
-        temperature = fit_temperature(temperature_margin(validation), validation["label"].to_numpy())
+    rows: list[dict[str, Any]] = []
+    for replicate, (calibration_positions, test_positions) in enumerate(replicates):
+        calibration_by_condition = {condition: frame.iloc[calibration_positions] for condition, frame in frames.items()}
 
-    long_rows: list[dict[str, Any]] = []
-    group_tables: list[pd.DataFrame] = []
+        for condition in conditions:
+            test = frames[condition].iloc[test_positions]
+            labels = test["label"].to_numpy()
 
-    for protocol, replicates in task["replicates"].items():
-        for replicate, (calibration_positions, test_positions) in enumerate(replicates):
-            with_groups = replicate < task["n_group_replicates"] and bool(task["group_types"])
-            # Appendix tie-breaking: one generator per (protocol, replicate), consumed in a fixed loop order.
-            jitter = (
-                np.random.default_rng(jitter_seed(task["base_seed"], f"{protocol}/{replicate}"))
-                if task["jitter"]
-                else None
-            )
-            calibration_by_condition = {
-                condition: frame.iloc[calibration_positions] for condition, frame in frames.items()
-            }
-            mix_calibration = mix.iloc[calibration_positions]
+            for method in methods:
+                source = METHODS[method].calibration
+                calibration = calibration_by_condition["clean" if source == "clean" else condition]
+                calibration_labels = calibration["label"].to_numpy()
 
-            for condition in conditions:
-                test = frames[condition].iloc[test_positions]
-                labels = test["label"].to_numpy()
-                refusals: dict[float, int] = {}
+                for alpha in alphas:
+                    sets, n_infinite = predict_sets(calibration, test, method, alpha)
+                    summary = summarize_indicators(triage_frame(sets, labels), labels)
+                    rows.append(
+                        {
+                            "replicate": replicate,
+                            "condition": condition,
+                            "method": method,
+                            "calibration": source,
+                            "alpha": alpha,
+                            "n_calibration": len(calibration_labels),
+                            "n_calibration_0": int((calibration_labels == 0).sum()),
+                            "n_calibration_1": int((calibration_labels == 1).sum()),
+                            "n_infinite_thresholds": n_infinite,
+                            **{metric: summary[metric] for metric in LONG_METRICS},
+                        }
+                    )
 
-                for method in task["methods"]:
-                    if method in METHODS:
-                        calibration = calibration_frame(method, calibration_by_condition, mix_calibration, condition)
-                        calibration_name = METHODS[method].calibration
-                    else:
-                        # B1 / B2 are tuned on validation; sizes and group bands use the replicate's clean calibration.
-                        calibration = calibration_by_condition["clean"]
-                        calibration_name = "validation"
-                    calibration_labels = calibration["label"].to_numpy()
-                    keys = {
-                        "dataset": task["dataset"],
-                        "model": model,
-                        "seed": seed,
-                        "protocol": protocol,
-                        "replicate": replicate,
-                        "condition": condition,
-                        "method": method,
-                        "calibration": calibration_name,
-                    }
+        if (replicate + 1) % 100 == 0:
+            print(f"[{timestamp()}] resplit {replicate + 1}/{len(replicates)}", flush=True)
 
-                    for alpha in task["alphas"]:
-                        if method in METHODS:
-                            sets, n_infinite = predict_sets(calibration, test, method, alpha)
-                        elif method == "B1":
-                            sets, n_infinite = uncorrected_sets(validation, test, alpha), 0
-                        else:
-                            # B2 refuses exactly as many cases as M1 refers (full or empty sets) on this test.
-                            # Sets from the unclipped margin; the temperature (fitted on the clipped margin) only rescales.
-                            sets, n_infinite = (
-                                temperature_refusal_sets(logit_margin(test), temperature, refusals[alpha]),
-                                0,
-                            )
-                        if method == "M1":
-                            refusals[alpha] = int((sets.sum(axis=1) != 1).sum())
-                        variants = [(method, sets, n_infinite)]
-                        if jitter is not None and method in JITTER_METHODS:
-                            scale = task["tie_jitter"]
-                            if method in METHODS:
-                                jittered = predict_sets(
-                                    calibration, test, method, alpha, jitter=jitter, jitter_scale=scale
-                                )
-                            else:
-                                jittered = (
-                                    uncorrected_sets(validation, test, alpha, jitter=jitter, jitter_scale=scale),
-                                    0,
-                                )
-                            variants.append((f"{method}+jitter", *jittered))
-
-                        for name, variant_sets, variant_infinite in variants:
-                            indicators = triage_frame(variant_sets, labels)
-                            summary = summarize_indicators(indicators, labels)
-                            long_rows.append(
-                                {
-                                    **keys,
-                                    "method": name,
-                                    "alpha": alpha,
-                                    "n_calibration": len(calibration_labels),
-                                    "n_calibration_0": int((calibration_labels == 0).sum()),
-                                    "n_calibration_1": int((calibration_labels == 1).sum()),
-                                    "n_infinite_thresholds": variant_infinite,
-                                    **{metric: summary[metric] for metric in LONG_METRICS},
-                                }
-                            )
-
-                            if with_groups:
-                                groups = group_summaries(indicators, test, calibration, alpha, task["group_types"])
-                                group_tables.append(
-                                    groups[["group_type", "group", *GROUP_METRICS]].assign(
-                                        **{**keys, "method": name}, alpha=alpha
-                                    )
-                                )
-
-            if (replicate + 1) % 100 == 0:
-                print(f"[{timestamp()}] {model} seed {seed}: {protocol} {replicate + 1}/{len(replicates)}", flush=True)
-
-    long_table = pd.DataFrame(long_rows)
-    tables = [(long_table, task["long_path"])]
-    if group_tables:
-        tables.append((pd.concat(group_tables, ignore_index=True), task["groups_path"]))
-    for table, path in tables:
-        for column in table.select_dtypes(include=["object", "str"]).columns:
-            table[column] = table[column].astype("category")
-        table.to_parquet(path, index=False, compression="zstd")
-
-    # Descriptive exchangeability diagnostic on the original split: true-class M0 scores, calibration vs test.
-    clean = frames["clean"]
-    is_calibration = task["pool"]["split"].to_numpy() == "calibration"
-    scores = true_class_scores(clean)
-    ks = ks_2samp(scores[is_calibration], scores[~is_calibration])
-
-    return {
-        "model": model,
-        "seed": seed,
-        "temperature": temperature,
-        "ks_statistic": float(ks.statistic),
-        "ks_pvalue": float(ks.pvalue),
-        "n_calibration": int(is_calibration.sum()),
-        "n_test": int((~is_calibration).sum()),
-        "long_rows": len(long_table),
-        "group_rows": sum(len(t) for t in group_tables),
-        "seconds": round(time.perf_counter() - start, 1),
-    }
+    return pd.DataFrame(rows)
 
 
 def add_band_flags(table: pd.DataFrame) -> pd.DataFrame:
     """
     Per replicate: is coverage (c0, c1) below / inside / above its reference band at that replicate's sizes.
-    Sensitivity uses the class-1 band at the replicate's sizes for every method (also B1 / B2).
+    Sensitivity uses the class-1 band.
     Adds the columns in place.
     """
 

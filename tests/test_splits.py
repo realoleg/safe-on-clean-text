@@ -54,22 +54,17 @@ def test_author_split_keeps_every_author_in_one_split(rng):
         assert not set(splits[a]["author_group"]) & set(splits[b]["author_group"])
 
 
-def test_resplits_and_bootstraps_keep_groups_together(rng):
+def test_resplits_keep_groups_together(rng):
     n = 1400
     pool = pd.DataFrame(
         {
             "label": rng.integers(0, 2, size=n),
             "group": rng.integers(0, 1100, size=n),
-            "split": np.where(np.arange(n) < 700, "calibration", "test"),
         }
     )
-    replicates = make_replicates(pool, 20, 2, 42)
+    replicates = make_replicates(pool, 20, 2)
     groups = pool["group"].to_numpy()
-    for calibration, test in replicates["resplit"]:
+    for calibration, test in replicates:
         assert len(calibration) + len(test) == n and not set(calibration) & set(test)
         assert not set(groups[calibration]) & set(groups[test])
         assert abs(pool["label"].to_numpy()[calibration].mean() - pool["label"].mean()) < 0.03
-    official_test = np.flatnonzero(pool["split"] == "test")
-    for calibration, test in replicates["official_test"]:
-        assert np.array_equal(test, official_test)
-        assert set(calibration) <= set(np.flatnonzero(pool["split"] == "calibration"))

@@ -82,9 +82,8 @@ def parser() -> argparse.ArgumentParser:
     report_parser.add_argument(
         "--methods",
         nargs="+",
-        choices=["M0", "M1", "M2", "M3", "M3-mix", "M5", "B1", "B2"],
-        metavar="METHOD",
-        help="Conformal methods and baselines: M0 M1 M2 M3 M3-mix M5 B1 B2 (default M0 M1 M3 M3-mix M5).",
+        choices=["M0", "M1", "M3"],
+        help="Conformal methods (default: all).",
     )
     report_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
 
