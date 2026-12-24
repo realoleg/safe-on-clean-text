@@ -3,7 +3,7 @@
 Text screening with split conformal prediction. A threshold calibrated on whole texts promises to find 90% of the risk
 class. This repository measures what happens to that promise when the text is cut or damaged.
 
-It holds the code, the stored predictions of seven models and the cached LLM answers for two public Reddit datasets:
+It holds the code, the stored predictions of eight models and the cached LLM answers for two public Reddit datasets:
 Dreaddit (posts labelled as stress) and SDCNL (posts labelled as suicidal ideation). The labels are not diagnoses, and
 this is not a clinical tool. A third dataset, ToxicChat (chatbot messages labelled as toxic), tests whether the finding
 holds elsewhere; the rule for that is fixed in [`docs/decision_rule.md`](docs/decision_rule.md).
