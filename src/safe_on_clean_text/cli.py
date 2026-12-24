@@ -27,39 +27,6 @@ def prepare(config_paths: list[str]) -> None:
         write_manifest(config)
 
 
-def evaluate(config_paths: list[str]) -> None:
-    from safe_on_clean_text.analyses.domain_shift import leave_one_domain_out
-    from safe_on_clean_text.analyses.exploratory import addendum
-    from safe_on_clean_text.analyses.mechanisms import mechanisms
-    from safe_on_clean_text.analyses.official_test import official_test_p_values
-    from safe_on_clean_text.analyses.prevalence import prevalence_shift
-    from safe_on_clean_text.evaluation.checks import run_checks
-    from safe_on_clean_text.evaluation.classification import classification_table
-    from safe_on_clean_text.evaluation.pipeline import evaluate as evaluate_runs
-    from safe_on_clean_text.models.llm.diagnostics import diagnostics
-
-    configs = {path: load_config(path) for path in config_paths}
-    for config in configs.values():
-        evaluate_runs(config)
-        if config["data"]["name"] == "dreaddit":
-            # Analyses of the main dataset; SDCNL replicates the main evaluation only.
-            run_checks(config)
-            classification_table(config)
-            diagnostics(config)
-            official_test_p_values(config)
-            prevalence_shift(config)
-            leave_one_domain_out(config)
-            mechanisms(config)
-    if set(configs) == {DREADDIT, SDCNL}:
-        addendum(configs[DREADDIT], configs[SDCNL])
-
-
-def paper() -> None:
-    from safe_on_clean_text.paper.build import build
-
-    build(load_config(DREADDIT), load_config(SDCNL))
-
-
 def report(args: argparse.Namespace) -> None:
     from safe_on_clean_text.reliability import reliability_report
 
@@ -105,13 +72,8 @@ def parser() -> argparse.ArgumentParser:
     def with_config(sub: argparse.ArgumentParser, default: str | None = DREADDIT, help_text: str = "") -> None:
         sub.add_argument("--config", default=default, help=help_text or f"Dataset config (default {default}).")
 
-    def dataset_choice(sub: argparse.ArgumentParser) -> None:
-        sub.add_argument("--config", help=f"Only this dataset config (default: {DREADDIT} and {SDCNL}).")
-
-    dataset_choice(commands.add_parser("prepare", help="Download and split the datasets; build the degraded texts."))
-    dataset_choice(commands.add_parser("evaluate", help="Evaluate every committed run and run all analyses."))
-    commands.add_parser("paper", help="Build every paper table, figure and the results digest into results/paper/.")
-    commands.add_parser("reproduce", help="prepare + evaluate + paper: the whole paper from the committed predictions.")
+    prepare_parser = commands.add_parser("prepare", help="Download and split the datasets; build the degraded texts.")
+    prepare_parser.add_argument("--config", help=f"Only this dataset config (default: {DREADDIT} and {SDCNL}).")
 
     report_parser = commands.add_parser("report", help="Reliability report of one predictions file.")
     report_parser.add_argument("predictions", help="Predictions CSV(.gz) in the run-folder format.")
@@ -180,21 +142,8 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     load_dotenv()
     args = parser().parse_args(argv)
-    datasets = (
-        [args.config]
-        if getattr(args, "config", None) and args.command in ("prepare", "evaluate")
-        else [DREADDIT, SDCNL]
-    )
     if args.command == "prepare":
-        prepare(datasets)
-    elif args.command == "evaluate":
-        evaluate(datasets)
-    elif args.command == "paper":
-        paper()
-    elif args.command == "reproduce":
-        prepare([DREADDIT, SDCNL])
-        evaluate([DREADDIT, SDCNL])
-        paper()
+        prepare([args.config] if args.config else [DREADDIT, SDCNL])
     elif args.command == "report":
         report(args)
     elif args.command == "train":

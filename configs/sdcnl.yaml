@@ -53,7 +53,6 @@ llm:
     - {method: s_tok, prompts: [P1], conditions: all}
 
 evaluation:
-  output_dir: "results/evaluation/sdcnl"
   # Resplits by author only; no domains, agreement or ensembles.
   group_column: "author_group"
   protocols: [resplit]

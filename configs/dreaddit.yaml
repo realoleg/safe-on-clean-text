@@ -27,7 +27,6 @@ paths:
   runs_dir: "results/runs"
   checkpoints_dir: "results/checkpoints/tmp"
   manifests_dir: "data/manifests"
-  checks_dir: "results/checks"
 
 # <family>_<percent>: head/tail keep that share of words, del/typo apply at that rate; order = M3-mix draw order.
 conditions: [
@@ -85,9 +84,7 @@ evaluation:
   group_types: [domain, domain_class, agreement]
   n_group_replicates: 200
   resplit_folds: 2
-  workers: 6
   jitter_runs: [gpt_s_verb_P1, qwen_s_verb_P1, gemma_s_verb_P1, gpt_s_cons_P1]
-  output_dir: "results/evaluation/dreaddit"
 
 llm:
   models: [gpt, qwen, gemma]
@@ -138,12 +135,6 @@ llm:
   output_dir: "results/llm/dreaddit"
   # USD per 1M tokens (checked 2026-10-05), for cost reports only.
   api_price_per_million: {input: 0.40, output: 1.60}
-
-prevalence:
-  # Bootstrap check of the analytic prevalence reweighting.
-  check_replicates: 100
-  check_draws: 10
-  check_tolerance: 0.005
 
 lodo:
   # Leave-one-domain-out: DistilBERT retrained without the domain, tested on its official test rows.

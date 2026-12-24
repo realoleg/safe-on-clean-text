@@ -5,10 +5,9 @@ from pathlib import Path
 
 import pytest
 import yaml
-from conftest import REPO, requires_prepared_data
+from conftest import REPO
 
 from safe_on_clean_text.config import load_config
-from safe_on_clean_text.evaluation.checks import run_checks
 
 
 def same(produced: Path, committed: str) -> bool:
@@ -46,12 +45,3 @@ def test_data_preparation_reproduces_the_committed_outputs(tmp_path):
             assert same(produced / name, f"data/processed/{dataset}/{name}"), (dataset, name)
     for name in ["dreaddit.csv", "sdcnl.csv", "checksums.sha256"]:
         assert same(tmp_path / "manifests" / name, f"data/manifests/{name}"), name
-
-
-@requires_prepared_data
-def test_conformal_checks_reproduce_the_committed_file(tmp_path, monkeypatch):
-    monkeypatch.chdir(REPO)
-    config = copy.deepcopy(load_config(str(REPO / "configs/dreaddit.yaml")))
-    config["paths"]["checks_dir"] = str(tmp_path)
-    run_checks(config)
-    assert same(tmp_path / "conformal_checks.csv", "results/checks/conformal_checks.csv")
