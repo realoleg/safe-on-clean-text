@@ -67,8 +67,8 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="safe-on-clean-text", description=__doc__.strip())
     commands = root.add_subparsers(dest="command", required=True)
 
-    def with_config(sub: argparse.ArgumentParser, default: str | None = DREADDIT, help_text: str = "") -> None:
-        sub.add_argument("--config", default=default, help=help_text or f"Dataset config (default {default}).")
+    def with_config(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument("--config", default=DREADDIT, help=f"Dataset config (default {DREADDIT}).")
 
     prepare_parser = commands.add_parser("prepare", help="Download and split the datasets; build the degraded texts.")
     prepare_parser.add_argument("--config", help=f"Only this dataset config (default: {DREADDIT} and {SDCNL}).")

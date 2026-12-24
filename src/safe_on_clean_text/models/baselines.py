@@ -23,19 +23,15 @@ from safe_on_clean_text.provenance import commit_hash, library_versions, timesta
 MODEL_KEY = "tfidf_logreg"
 
 
-def build_vectorizer(max_features: int, ngram_range: tuple[int, int]) -> TfidfVectorizer:
-    return TfidfVectorizer(
-        max_features=max_features,
-        ngram_range=ngram_range,
-        lowercase=True,
-        strip_accents="unicode",
-    )
-
-
 def build_logreg(max_features: int, ngram_range: tuple[int, int], c_value: float, seed: int) -> Pipeline:
     return Pipeline(
         steps=[
-            ("tfidf", build_vectorizer(max_features, ngram_range)),
+            (
+                "tfidf",
+                TfidfVectorizer(
+                    max_features=max_features, ngram_range=ngram_range, lowercase=True, strip_accents="unicode"
+                ),
+            ),
             ("clf", LogisticRegression(C=c_value, max_iter=2000, solver="liblinear", random_state=seed)),
         ]
     )

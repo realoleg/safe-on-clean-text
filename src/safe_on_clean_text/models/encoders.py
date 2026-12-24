@@ -357,14 +357,6 @@ def clear_device_cache() -> None:
         torch.mps.empty_cache()
 
 
-def seed_everything(seed: int) -> None:
-    """
-    Set random seed for transformer / numpy / pytorch if needed.
-    """
-
-    set_seed(seed)
-
-
 def batch_settings(encoder_config: dict, model_key: str) -> tuple[int, int]:
     """
     (batch size, gradient accumulation steps) of a model: the per-model override, else the shared values.
@@ -401,7 +393,7 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
     checkpoint_dir = Path(config["paths"]["checkpoints_dir"]) / dataset / model_key / f"seed_{seed}"
 
     device = training_device()
-    seed_everything(seed)
+    set_seed(seed)
 
     # Checkpoints of an interrupted earlier attempt would mix into checkpoint rotation.
     if checkpoint_dir.exists():
