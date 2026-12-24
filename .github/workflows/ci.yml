@@ -5,7 +5,7 @@ on: [push, pull_request]
 jobs:
   checks:
     # Apple silicon: the platform the study was run on (MLX, MPS torch).
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
