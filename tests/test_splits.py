@@ -62,9 +62,29 @@ def test_resplits_keep_groups_together(rng):
             "group": rng.integers(0, 1100, size=n),
         }
     )
-    replicates = make_replicates(pool, 20, 2)
+    replicates = make_replicates(pool, 20, seed=0)
     groups = pool["group"].to_numpy()
     for calibration, test in replicates:
         assert len(calibration) + len(test) == n and not set(calibration) & set(test)
         assert not set(groups[calibration]) & set(groups[test])
-        assert abs(pool["label"].to_numpy()[calibration].mean() - pool["label"].mean()) < 0.03
+
+
+def test_every_group_lands_on_both_sides_equally_often_whatever_its_size():
+    # As in ToxicChat: a few large groups of one class among many single messages.
+    sizes = [50, 17, 13, 10] + [1] * 400
+    pool = pd.DataFrame({"group": np.repeat(np.arange(len(sizes)), sizes)})
+    pool["label"] = (pool["group"] < 4).astype(int)
+    first_row = pool.drop_duplicates("group").index.to_numpy()
+    calibration = np.zeros((1000, len(pool)), dtype=bool)
+    for side, (positions, _) in zip(calibration, make_replicates(pool, 1000, seed=0)):
+        side[positions] = True
+    share = calibration[:, first_row].mean(axis=0)
+    assert (abs(share[:4] - 0.5) < 0.05).all()  # 3 standard errors
+    # Independent: the two largest groups are on the same side half of the time.
+    assert abs((calibration[:, first_row[0]] == calibration[:, first_row[1]]).mean() - 0.5) < 0.05
+
+
+def test_the_first_resplits_do_not_depend_on_their_number():
+    pool = pd.DataFrame({"group": np.arange(100) // 2})
+    for few, many in zip(make_replicates(pool, 5, seed=0), make_replicates(pool, 50, seed=0)):
+        assert np.array_equal(few[0], many[0]) and np.array_equal(few[1], many[1])

@@ -64,9 +64,7 @@ def reliability_report(
         raise ValueError("predictions file has no clean condition")
 
     pool = load_pool(data_dir, pool_splits, evaluation["group_column"])
-    replicates = make_replicates(
-        pool, int(n_replicates or evaluation["n_replicates"]), int(evaluation["resplit_folds"])
-    )
+    replicates = make_replicates(pool, int(n_replicates or evaluation["n_replicates"]), int(config["seed"]))
     long = evaluate_run(
         predictions,
         pool,

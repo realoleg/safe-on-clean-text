@@ -4,7 +4,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedGroupKFold
 
 from safe_on_clean_text.conformal.scores import score_frame
 
@@ -23,21 +22,15 @@ def load_pool(
     return pool.assign(group=pool[group_column])[["id", "group", "label", "split", *(extra_columns or [])]]
 
 
-def make_replicates(pool: pd.DataFrame, n_replicates: int, n_folds: int) -> list[tuple[np.ndarray, np.ndarray]]:
+def make_replicates(pool: pd.DataFrame, n_replicates: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:
     """
-    (calibration positions, test positions) in the pool for every resplit.
-    Resplit r: StratifiedGroupKFold(n_folds, shuffle=True, random_state=r) by group, fold 0 ->
-    calibration, fold 1 -> test.
+    (calibration positions, test positions) in the pool for every resplit. Every group goes to calibration or test with
+    probability 1/2, independently of its size, its labels, the other groups and the other resplits.
     """
 
-    labels = pool["label"].to_numpy()
-    groups = pool["group"].to_numpy()
-    replicates = []
-    for r in range(n_replicates):
-        splitter = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=r)
-        folds = [test_index for _, test_index in splitter.split(pool, labels, groups=groups)]
-        replicates.append((np.sort(folds[0]), np.sort(folds[1])))
-    return replicates
+    names, group = np.unique(pool["group"].to_numpy(), return_inverse=True)
+    in_calibration = np.random.default_rng(seed).random((n_replicates, len(names))) < 0.5
+    return [(np.flatnonzero(side[group]), np.flatnonzero(~side[group])) for side in in_calibration]
 
 
 def available_conditions(predictions: pd.DataFrame, conditions: list[str]) -> list[str]:

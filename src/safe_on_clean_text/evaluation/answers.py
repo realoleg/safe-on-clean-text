@@ -207,9 +207,7 @@ def answers_table(
         group_column or evaluation["group_column"],
         [subgroup] if subgroup else [],
     )
-    replicates = make_replicates(
-        pool, int(n_replicates or evaluation["n_replicates"]), int(evaluation["resplit_folds"])
-    )
+    replicates = make_replicates(pool, int(n_replicates or evaluation["n_replicates"]), int(config["seed"]))
     one_model = partial(
         stored_model_table,
         runs_dir=Path(config["paths"]["runs_dir"]) / config["data"]["name"],

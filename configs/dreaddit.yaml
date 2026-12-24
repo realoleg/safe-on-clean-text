@@ -71,10 +71,9 @@ conformal:
   prevalence_grid: [0.05, 0.10, 0.20, 0.35, 0.52]
 
 evaluation:
-  # Resplits of calibration ∪ test into two folds; rows with the same group_column stay together.
+  # Resplits of calibration ∪ test: rows with the same group_column go to one side, each side with probability 1/2.
   n_replicates: 1000
   group_column: post_id
-  resplit_folds: 2
   # Share of risk texts at which the queue is counted.
   queue_risk_share: 0.10
   # Models evaluated at the same time by `answers`.

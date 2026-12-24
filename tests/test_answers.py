@@ -108,7 +108,7 @@ def example(rng) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def test_table_shares_add_up_and_changes_on_clean_are_zero(example):
     pool, predictions = example
-    replicates = make_replicates(pool, 5, 2)
+    replicates = make_replicates(pool, 5, seed=0)
     out = model_table({"seed_a": predictions}, pool, replicates, CONDITIONS, subgroup="mark", **SETTINGS)
     assert set(out["class"]) == {"risk", "safe", "all", "risk_mark", "risk_no_mark"}
     assert not out.duplicated(["condition", "alpha", "class", "metric"]).any()
@@ -125,7 +125,7 @@ def test_table_shares_add_up_and_changes_on_clean_are_zero(example):
 
 def test_seeds_are_averaged_within_a_resplit(example):
     pool, predictions = example
-    replicates = make_replicates(pool, 1, 2)
+    replicates = make_replicates(pool, 1, seed=0)
     other = predictions.assign(logit_stress=-predictions["logit_stress"])
     tables = [
         model_table(runs, pool, replicates, CONDITIONS, **SETTINGS)["median"].to_numpy()
@@ -136,7 +136,7 @@ def test_seeds_are_averaged_within_a_resplit(example):
 
 def test_subgroup_keeps_the_calibration_texts(example):
     pool, _ = example
-    replicates = make_replicates(pool, 3, 2)
+    replicates = make_replicates(pool, 3, seed=0)
     members = pool["mark"].to_numpy() == 1
     for (calibration, test), (same, part) in zip(replicates, subgroup_replicates(replicates, members)):
         assert np.array_equal(calibration, same)
