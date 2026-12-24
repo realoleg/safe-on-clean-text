@@ -32,8 +32,9 @@ def table(changes: dict[str, tuple[float, float]]) -> pd.DataFrame:
                 ("risk", "tail_25", 0.1, -1.0),
                 ("risk", "head_25", 0.2, -1.0),
             ]:
-                rows.append((model, condition, alpha, name, metric, value))
-    return pd.DataFrame(rows, columns=["model", "condition", "alpha", "class", "metric", "change"])
+                rows.append((model, condition, "M1", alpha, name, metric, value))
+            rows.append((model, "head_25", "M3", 0.1, "risk", metric, -1.0))
+    return pd.DataFrame(rows, columns=["model", "condition", "method", "alpha", "class", "metric", "change"])
 
 
 def meets(only_safe: float, both: float) -> bool:
@@ -85,6 +86,7 @@ def test_change_is_taken_within_each_resplit():
             "seed": "a",
             "replicate": [0, 1, 0, 1],
             "condition": ["clean", "clean", "head_25", "head_25"],
+            "method": "M1",
             "alpha": 0.1,
             "both": [0.1, 0.4, 0.4, 0.5],
         }
@@ -111,16 +113,27 @@ def test_table_shares_add_up_and_changes_on_clean_are_zero(example):
     replicates = make_replicates(pool, 5, seed=0)
     out = model_table({"seed_a": predictions}, pool, replicates, CONDITIONS, subgroup="mark", **SETTINGS)
     assert set(out["class"]) == {"risk", "safe", "all", "risk_mark", "risk_no_mark"}
-    assert not out.duplicated(["condition", "alpha", "class", "metric"]).any()
+    assert not out.duplicated(["condition", "method", "alpha", "class", "metric"]).any()
     assert (out.loc[out["condition"] == "clean", ["change", "change_q025", "change_q975"]] == 0).all(axis=None)
     one = model_table({"seed_a": predictions}, pool, replicates[:1], CONDITIONS, subgroup="mark", **SETTINGS)
-    values = one.set_index(["condition", "class", "metric"])["median"].sort_index()
-    for condition in CONDITIONS:
-        for name in ["risk", "safe", "risk_mark", "risk_no_mark"]:
-            row = values[condition, name]
-            assert row[["only_risk", "only_safe", "both", "empty"]].sum() == pytest.approx(1)
-        risk = values[condition, "risk"]
-        assert risk["sensitivity"] == pytest.approx(risk["only_risk"] + risk["both"])
+    values = one.set_index(["method", "condition", "class", "metric"])["median"].sort_index()
+    for method in ["M1", "M3"]:
+        for condition in CONDITIONS:
+            for name in ["risk", "safe", "risk_mark", "risk_no_mark"]:
+                row = values[method, condition, name]
+                assert row[["only_risk", "only_safe", "both", "empty"]].sum() == pytest.approx(1)
+            risk = values[method, condition, "risk"]
+            assert risk["sensitivity"] == pytest.approx(risk["only_risk"] + risk["both"])
+
+
+def test_calibration_on_the_same_cut_keeps_sensitivity_and_needs_a_longer_queue(example):
+    pool, predictions = example
+    out = model_table({"a": predictions}, pool, make_replicates(pool, 200, seed=0), CONDITIONS, **SETTINGS)
+    value = out.set_index(["condition", "method", "class", "metric"])["median"].sort_index()
+    assert value["clean", "M3"].equals(value["clean", "M1"])
+    assert value["head_25", "M1", "risk", "sensitivity"] < 0.8
+    assert value["head_25", "M3", "risk", "sensitivity"] == pytest.approx(0.9, abs=0.03)
+    assert value["head_25", "M3", "all", "queue_per_1000"] > value["head_25", "M1", "all", "queue_per_1000"]
 
 
 def test_seeds_are_averaged_within_a_resplit(example):
