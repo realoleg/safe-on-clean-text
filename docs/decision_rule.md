@@ -40,3 +40,11 @@ Added after the decision. The rule above is unchanged.
 | DeepSeek | 45.9 | 43.8 | 1.4 | 1.4 |
 
 The first decision and its table are in `results/toxicchat/old_splits/`, the new ones in `results/toxicchat/`. `results/toxicchat/old_groups/` also uses the old splits.
+
+## Human labels on ToxicChat (25 December 2026)
+
+Fixed before the first answer. Never changed afterwards. Three raters read 180 messages and answer whether the text shows that the message is toxic: yes, no, or can't tell. The comparison on Dreaddit was found after looking at the data; this one is a test of it.
+
+The finding holds on ToxicChat if, for at least 3 of the 4 LLMs (Qwen, Gemma, GPT-4.1 mini, DeepSeek), on the 100 toxic messages at `head_25`, the share of "only safe" is at least 20 points above the mean share of "no" of the three raters. The system answers at α = 0.10, with thresholds from whole pool messages, leaving out every message of the same group.
+
+Reported beside it, without deciding: each rater, whole messages, other messages, "can't tell", and agreement. The result is reported whatever it is.
