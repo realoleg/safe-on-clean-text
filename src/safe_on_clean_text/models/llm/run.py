@@ -11,13 +11,12 @@ import pandas as pd
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.degradations import load_condition_texts, select_condition_texts
 from safe_on_clean_text.models.llm.cache import AnswerCache, cache_key, drop_rows_written_since
-from safe_on_clean_text.models.llm.clients import APIModel, LocalModel
+from safe_on_clean_text.models.llm.clients import APIModel, LocalModel, api_cost, build_model
 from safe_on_clean_text.models.llm.confidence import METHOD, generation_settings
 from safe_on_clean_text.models.llm.prompts import build_messages
 from safe_on_clean_text.models.metal_guard import run_guarded
 from safe_on_clean_text.provenance import timestamp
 
-API_MODEL = "gpt"
 CHUNK = 500
 # After a Metal error, cache rows written this many seconds before it are removed (they may hold wrong values).
 METAL_ERROR_MARGIN_SECONDS = 120
@@ -70,12 +69,9 @@ def answer_run_plan(config: dict, model_key: str) -> None:
     llm_config = config["llm"]
     data_dir = Path(config["data"]["processed_dir"])
     cache_dir = Path(llm_config["cache_dir"]) / model_key
-    if model_key == API_MODEL:
-        model_name = llm_config["api_model"]
-        model, workers = APIModel(model_name, llm_config), int(llm_config["api_workers"])
-    else:
-        model_name = llm_config["local_models"][model_key]
-        model, workers = LocalModel(model_name, llm_config), 1
+    settings = llm_config["model_settings"][model_key]
+    model = build_model(llm_config, model_key)
+    workers = int(llm_config["api_workers"]) if settings["client"] == "api" else 1
     prefix = llm_config["answer_prefix"] if model_key in llm_config["answer_prefix_models"] else ""
 
     summaries = []
@@ -89,7 +85,7 @@ def answer_run_plan(config: dict, model_key: str) -> None:
                 calls_before = model.calls
                 rows += answer_examples(
                     model,
-                    model_name,
+                    settings["name"],
                     prompt_id,
                     examples[offset : offset + CHUNK],
                     llm_config,
@@ -110,9 +106,8 @@ def answer_run_plan(config: dict, model_key: str) -> None:
     summary.to_csv(output, index=False)
     print(summary.to_string(index=False))
     print(f"[{timestamp()}] {model_key}: done, {model.calls} model calls this run; summary {output}", flush=True)
-    if model_key == API_MODEL:
-        price = llm_config["api_price_per_million"]
-        cost = (model.prompt_tokens * price["input"] + model.completion_tokens * price["output"]) / 1e6
+    if settings["client"] == "api":
+        cost = api_cost(settings, model.prompt_tokens, model.completion_tokens)
         print(
             f"{model_key}: {model.prompt_tokens} prompt + {model.completion_tokens} completion tokens this run, ${cost:.2f}"
         )
@@ -125,34 +120,37 @@ def run_model(config_path: str, model: str, worker: bool = False) -> None:
     """
 
     config = load_config(config_path)
-    if model not in config["llm"]["models"]:
-        raise SystemExit(f"{model} is not an LLM of {config_path} (llm.models: {config['llm']['models']})")
-
-    if worker or model == API_MODEL:
+    check_models(config, [model])
+    if worker or not local_models(config, [model]):
         answer_run_plan(config, model)
-        return
+    else:
+        run_as_worker(config, [model], ["run", "--config", config_path, "--model", model])
 
-    # Local (MLX) models run as a child under the Metal command-buffer guard.
-    n_errors = run_guarded(
-        [
-            sys.executable,
-            "-m",
-            "safe_on_clean_text.cli",
-            "llm",
-            "run",
-            "--config",
-            config_path,
-            "--model",
-            model,
-            "--worker",
-        ]
-    )
+
+def check_models(config: dict, models: list[str]) -> None:
+    unknown = [model for model in models if model not in config["llm"]["models"]]
+    if unknown:
+        raise SystemExit(f"{unknown} not among this dataset's LLMs (llm.models: {config['llm']['models']})")
+
+
+def local_models(config: dict, models: list[str]) -> list[str]:
+    return [model for model in models if config["llm"]["model_settings"][model]["client"] != "api"]
+
+
+def run_as_worker(config: dict, models: list[str], llm_command: list[str]) -> None:
+    """
+    An `llm` command as a child process under the Metal command-buffer guard. After a Metal error the recent cache rows
+    of its local models are removed.
+    """
+
+    n_errors = run_guarded([sys.executable, "-m", "safe_on_clean_text.cli", "llm", *llm_command, "--worker"])
     if n_errors:
         since = time.time() - METAL_ERROR_MARGIN_SECONDS
-        cache_dir = Path(config["llm"]["cache_dir"]) / model
-        removed = {path.name: drop_rows_written_since(path, since) for path in sorted(cache_dir.glob("*.jsonl.gz"))}
+        cache_dir = Path(config["llm"]["cache_dir"])
+        paths = [path for model in local_models(config, models) for path in sorted((cache_dir / model).glob("*.gz"))]
+        removed = {str(path.relative_to(cache_dir)): drop_rows_written_since(path, since) for path in paths}
         raise RuntimeError(
-            f"{model}: {n_errors} Metal command-buffer error(s); removed recent cache rows {removed}; stopped."
+            f"{models}: {n_errors} Metal command-buffer error(s); removed recent cache rows {removed}; stopped."
         )
 
 
@@ -202,4 +200,8 @@ def answer_examples(
         return [answer(example) for example in examples]
     assert isinstance(model, APIModel), "Parallel answering is for API models only."
     with ThreadPoolExecutor(max_workers=workers) as executor:
-        return list(executor.map(answer, examples))
+        try:
+            return list(executor.map(answer, examples))
+        except BaseException:
+            executor.shutdown(cancel_futures=True)  # no further calls after an error
+            raise

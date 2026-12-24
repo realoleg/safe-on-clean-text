@@ -84,13 +84,14 @@ def tokenize_dataframe(
 def build_tokenized_splits(
     split_to_df: dict[str, pd.DataFrame],
     model_name: str,
+    revision: str,
     max_length: int,
 ) -> tuple[Any, dict[str, Dataset]]:
     """
     Builds a tokenizer and tokenize each split into a Hugging Face dataset.
     """
 
-    tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision, use_fast=True)
     tokenized_splits = {
         split_name: tokenize_dataframe(
             df=df,
@@ -116,6 +117,7 @@ def compute_trainer_metrics(eval_pred: EvalPrediction) -> dict[str, float]:
 
 def build_trainer(
     model_name: str,
+    revision: str,
     tokenizer: PreTrainedTokenizerBase,
     output_dir: str | Path,
     train_dataset: Dataset,
@@ -139,6 +141,7 @@ def build_trainer(
 
     model = AutoModelForSequenceClassification.from_pretrained(
         model_name,
+        revision=revision,
         num_labels=2,
         label2id=label2id,
         id2label=id2label,
@@ -385,7 +388,8 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
     encoder_config = config["encoders"]
     conditions = config["conditions"]
 
-    model_name = encoder_config["models"][model_key]
+    model_name = encoder_config["models"][model_key]["name"]
+    revision = encoder_config["models"][model_key]["revision"]
     max_length = int(encoder_config["max_length"])
     batch_size, accumulation_steps = batch_settings(encoder_config, model_key)
 
@@ -407,12 +411,14 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
     tokenizer, tokenized_splits = build_tokenized_splits(
         split_to_df={name: split_to_df[name][["text", "label"]] for name in ["train", "validation"]},
         model_name=model_name,
+        revision=revision,
         max_length=max_length,
     )
 
     epoch_timer = EpochTimer()
     trainer = build_trainer(
         model_name=model_name,
+        revision=revision,
         tokenizer=tokenizer,
         output_dir=checkpoint_dir,
         train_dataset=tokenized_splits["train"],
@@ -477,6 +483,7 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
             "dataset": dataset,
             "model": model_key,
             "model_name": model_name,
+            "revision": revision,
             "seed": seed,
             "commit": commit_hash(),
             "device": str(trainer.args.device),

@@ -38,10 +38,11 @@ conditions: [
 ]
 
 encoders:
+  # Revisions the stored runs used.
   models:
-    distilbert: "distilbert-base-uncased"
-    roberta: "roberta-base"
-    mentalroberta: "mental/mental-roberta-base"
+    distilbert: {name: "distilbert-base-uncased", revision: "12040accade4e8a0f71eabdb258fecc2e7e948be"}
+    roberta: {name: "roberta-base", revision: "e2da8e2f811d1448a5b465c236feacd80ffbac7b"}
+    mentalroberta: {name: "mental/mental-roberta-base", revision: "610e9d35d8f2550d713579077242d5e523209cea"}
   seeds: [13, 42, 101, 2024, 7777]
   max_length: 512
   batch_size: 16
@@ -60,7 +61,7 @@ encoders:
 
 conformal:
   # Scores s_y = log p_other - log p_y (same sets as LAC 1 - p_y).
-  alpha_values: [0.1, 0.05]   # 0.10 main, 0.05 appendix
+  alpha_values: [0.1, 0.05, 0.2]   # 0.10 main
   prevalence_grid: [0.05, 0.10, 0.20, 0.35, 0.52]
 
 evaluation:
@@ -71,12 +72,23 @@ evaluation:
 
 llm:
   models: [gpt, qwen, gemma]
-  # mlx-lm, 4-bit.
-  local_models:
-    qwen: "mlx-community/Qwen3-4B-Instruct-2507-4bit"
-    gemma: "mlx-community/gemma-4-e4b-it-OptiQ-4bit"
-  # Dated snapshot, not the alias.
-  api_model: "gpt-4.1-mini-2025-04-14"
+  model_settings:
+    # client: local = mlx-lm, 4-bit weights; api = OpenAI-compatible chat completions.
+    qwen:
+      client: local
+      name: "mlx-community/Qwen3-4B-Instruct-2507-4bit"
+      revision: "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b"
+    gemma:
+      client: local
+      name: "mlx-community/gemma-4-e4b-it-OptiQ-4bit"
+      revision: "e1404a83551b6eb571dc5fb0de93e52310399bcd"
+    # Dated snapshot, not the alias. response_model: the run stops if another model answers.
+    gpt:
+      client: api
+      name: "gpt-4.1-mini-2025-04-14"
+      response_model: "gpt-4.1-mini-2025-04-14"
+      api_key_env: OPENAI_API_KEY
+      usd_per_million: {input: 0.40, output: 1.60}   # checked 2026-10-05, for cost reports only
   api_workers: 8
   api_max_retries: 8
   # Requests are spaced to stay below this share of the account's rate limits.
@@ -94,7 +106,8 @@ llm:
   answer_prefix: "Answer:"
   answer_prefix_models: []
   mass_threshold: 0.9
-  check_examples: 50
+  # Preflight: a sample of this split.
+  check: {split: validation, examples: 50, conditions: [clean]}
   top_logprobs: 20
   # Calibration + test in these conditions, plus clean validation.
   run_plan:
@@ -103,5 +116,3 @@ llm:
   # Keyed by a hash of the request; no prompt or post text.
   cache_dir: "results/llm/dreaddit/cache"
   output_dir: "results/llm/dreaddit"
-  # USD per 1M tokens (checked 2026-10-05), for cost reports only.
-  api_price_per_million: {input: 0.40, output: 1.60}

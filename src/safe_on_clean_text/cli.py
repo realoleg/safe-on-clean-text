@@ -60,7 +60,7 @@ def llm(args: argparse.Namespace) -> None:
     elif args.action == "export":
         export.export(load_config(args.config))
     else:
-        preflight.preflight(load_config(args.config), args.models)
+        preflight.run_preflight(args.config, args.models, args.worker)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -112,20 +112,13 @@ def parser() -> argparse.ArgumentParser:
     actions = llm_parser.add_subparsers(dest="action", required=True)
     llm_run = actions.add_parser("run", help="Answer the run plan of one LLM (resumable; cached answers make no call).")
     with_config(llm_run)
-    llm_run.add_argument(
-        "--model", required=True, choices=["gpt", "qwen", "gemma"], help="LLM to run (one of the config's llm.models)."
-    )
+    llm_run.add_argument("--model", required=True, help="LLM to run (one of the config's llm.models).")
     llm_run.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     with_config(actions.add_parser("export", help="Cached answers -> run folders (no model calls)."))
     llm_preflight = actions.add_parser("preflight", help="Answer mass check on validation examples.")
     with_config(llm_preflight)
-    llm_preflight.add_argument(
-        "--models",
-        nargs="+",
-        default=["qwen", "gemma", "gpt"],
-        choices=["gpt", "qwen", "gemma"],
-        help="LLMs to check (default: qwen gemma gpt).",
-    )
+    llm_preflight.add_argument("--models", nargs="+", help="LLMs to check (default: the config's llm.models).")
+    llm_preflight.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     return root
 
 

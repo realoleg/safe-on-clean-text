@@ -6,10 +6,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from safe_on_clean_text.config import load_config
 from safe_on_clean_text.models.llm.cache import AnswerCache
-from safe_on_clean_text.models.llm.clients import APIModel, LocalModel
+from safe_on_clean_text.models.llm.clients import api_cost, build_model
 from safe_on_clean_text.models.llm.confidence import METHOD
-from safe_on_clean_text.models.llm.run import API_MODEL, answer_examples
+from safe_on_clean_text.models.llm.run import answer_examples, check_models, local_models, run_as_worker
 
 CHECK_PROMPT = "P1"
 
@@ -43,6 +44,21 @@ def summary_rows(name: str, rows: list[dict[str, Any]], labels: np.ndarray) -> l
     return out
 
 
+def run_preflight(config_path: str, models: list[str] | None = None, worker: bool = False) -> None:
+    """
+    Preflight of the given LLMs (default: all of the config); with local models as a child process under the Metal
+    command-buffer guard.
+    """
+
+    config = load_config(config_path)
+    models = models or config["llm"]["models"]
+    check_models(config, models)
+    if worker or not local_models(config, models):
+        preflight(config, models)
+    else:
+        run_as_worker(config, models, ["preflight", "--config", config_path, "--models", *models])
+
+
 def preflight(config: dict, models: list[str]) -> None:
     """
     Answer-mass check of each LLM on a validation sample, with the run-time and cost estimate of the run plan -> preflight.csv.
@@ -53,10 +69,11 @@ def preflight(config: dict, models: list[str]) -> None:
     cache_dir = Path(llm_config["cache_dir"])
     output_dir = Path(llm_config["output_dir"])
     threshold = float(llm_config["mass_threshold"])
-    price = llm_config["api_price_per_million"]
 
     validation = pd.read_csv(data_dir / "validation.csv")
-    sample = validation.sample(n=int(llm_config["check_examples"]), random_state=int(config["seed"])).sort_values("id")
+    sample = validation.sample(n=int(llm_config["check"]["examples"]), random_state=int(config["seed"])).sort_values(
+        "id"
+    )
     examples = [(int(i), "validation", "clean", str(t)) for i, t in zip(sample["id"], sample["text"])]
     labels = sample["label"].to_numpy()
 
@@ -69,29 +86,18 @@ def preflight(config: dict, models: list[str]) -> None:
 
     report: list[tuple[str, str, str, Any]] = [("volume", "plan", f"{METHOD}_examples", volume)]
     for name in models:
-        if name == API_MODEL:
-            model_name = llm_config["api_model"]
-            model = APIModel(model_name, llm_config)
-        else:
-            model_name = llm_config["local_models"][name]
-            model = LocalModel(model_name, llm_config)
-
+        settings = llm_config["model_settings"][name]
+        model = build_model(llm_config, name)
         cache = AnswerCache(cache_dir / name / f"{METHOD}.jsonl.gz")
-        try:
-            rows = answer_examples(model, model_name, CHECK_PROMPT, examples, llm_config, cache)
-        except Exception as error:  # e.g. the API rejecting logprobs: reported, not hidden
-            report.append(("error", f"{name}/{METHOD}", type(error).__name__, str(error)[:300]))
-            continue
+        rows = answer_examples(model, settings["name"], CHECK_PROMPT, examples, llm_config, cache)
         report += [("check", scope, key, value) for scope, key, value in summary_rows(name, rows, labels)]
 
         mass = float(np.mean([row["mass"] for row in rows]))
-        if name == API_MODEL:
-            report.append(("decision", name, "logprobs_accepted", True))
-        else:
+        if settings["client"] == "local":
             if mass < threshold:
                 rows = answer_examples(
                     model,
-                    model_name,
+                    settings["name"],
                     CHECK_PROMPT,
                     examples,
                     llm_config,
@@ -107,10 +113,10 @@ def preflight(config: dict, models: list[str]) -> None:
         report.append(
             ("estimate", f"{name}/{METHOD}", "full_volume_hours_sequential", round(volume * seconds / 3600, 2))
         )
-        if name == API_MODEL:
+        if settings["client"] == "api":
             tokens_in = sum(row["n_prompt_tokens"] for row in rows)
             tokens_out = sum(row["n_completion_tokens"] for row in rows)
-            cost = (tokens_in * price["input"] + tokens_out * price["output"]) / 1e6
+            cost = api_cost(settings, tokens_in, tokens_out)
             report.append(("cost", f"{name}/{METHOD}", "check_usd", round(cost, 5)))
             report.append(("cost", f"{name}/{METHOD}", "full_volume_usd", round(cost / len(rows) * volume, 2)))
 

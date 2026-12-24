@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 import threading
 import time
 from typing import Any
@@ -16,8 +17,8 @@ class LocalModel:
     (thinking disabled; optional answer prefix in the assistant turn).
     """
 
-    def __init__(self, repo: str, llm_config: dict) -> None:
-        self.repo = repo
+    def __init__(self, settings: dict, llm_config: dict) -> None:
+        self.settings = settings
         self.llm_config = llm_config
         self.model = None
         self.tokenizer = None
@@ -28,7 +29,7 @@ class LocalModel:
             return
         from mlx_lm import load
 
-        self.model, self.tokenizer = load(self.repo)
+        self.model, self.tokenizer = load(self.settings["name"], revision=self.settings["revision"])
         self.label_ids = {name: self._single_token_ids(self.llm_config[f"{name}_tokens"]) for name in ["yes", "no"]}
 
     def _single_token_ids(self, variants: list[str]) -> list[int]:
@@ -104,16 +105,18 @@ class RateLimiter:
 
 class APIModel:
     """
-    OpenAI Chat Completions on a dated snapshot. S-tok reads the first-token top_logprobs. Retries with exponential
+    OpenAI-compatible Chat Completions. S-tok reads the first-token top_logprobs. Retries with exponential
     backoff are done by the client; calls and token usage are counted (thread-safe).
     """
 
-    def __init__(self, model: str, llm_config: dict) -> None:
+    def __init__(self, settings: dict, llm_config: dict) -> None:
         from openai import OpenAI
 
-        self.model = model
+        self.settings = settings
         self.llm_config = llm_config
-        self.client = OpenAI(max_retries=int(llm_config["api_max_retries"]))
+        self.client = OpenAI(
+            api_key=os.environ[settings["api_key_env"]], max_retries=int(llm_config["api_max_retries"])
+        )
         self.limiter = RateLimiter(
             float(llm_config["api_max_requests_per_minute"]), float(llm_config["api_rate_limit_fraction"])
         )
@@ -126,14 +129,29 @@ class APIModel:
         # Tokens counted against TPM: prompt (about 4 characters per token, plus chat overhead) + requested completions.
         estimate = sum(len(m["content"]) for m in messages) // 4 + 20 + kwargs["max_completion_tokens"]
         self.limiter.wait(estimate)
-        raw = self.client.chat.completions.with_raw_response.create(model=self.model, messages=messages, **kwargs)
+        raw = self.client.chat.completions.with_raw_response.create(
+            model=self.settings["name"], messages=messages, **kwargs
+        )
         self.limiter.update(raw.headers)
         response = raw.parse()
         with self._lock:
             self.calls += 1
             self.prompt_tokens += response.usage.prompt_tokens
             self.completion_tokens += response.usage.completion_tokens
+        self._check_answer(response)
         return response
+
+    def _check_answer(self, response: Any) -> None:
+        """
+        Stop when another model answered or the model reasoned before the answer.
+        """
+
+        reasoning_tokens = getattr(response.usage.completion_tokens_details, "reasoning_tokens", 0) or 0
+        if response.model != self.settings["response_model"] or reasoning_tokens:
+            raise RuntimeError(
+                f"{self.settings['name']}: answered by {response.model} with {reasoning_tokens} reasoning tokens; "
+                f"expected {self.settings['response_model']} with none"
+            )
 
     def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
         assert answer_prefix == "", "The OpenAI API cannot prefill the assistant turn."
@@ -176,3 +194,20 @@ def usage(response: Any) -> dict[str, Any]:
         "response_model": response.model,
         "system_fingerprint": response.system_fingerprint,
     }
+
+
+CLIENTS = {"local": LocalModel, "api": APIModel}
+
+
+def build_model(llm_config: dict, model_key: str) -> LocalModel | APIModel:
+    settings = llm_config["model_settings"][model_key]
+    return CLIENTS[settings["client"]](settings, llm_config)
+
+
+def api_cost(settings: dict, prompt_tokens: int, completion_tokens: int) -> float:
+    """
+    USD at the listed price without cache discounts.
+    """
+
+    price = settings["usd_per_million"]
+    return (prompt_tokens * price["input"] + completion_tokens * price["output"]) / 1e6

@@ -8,7 +8,7 @@ import pandas as pd
 
 from safe_on_clean_text.models.llm.cache import AnswerCache
 from safe_on_clean_text.models.llm.confidence import METHOD
-from safe_on_clean_text.models.llm.run import API_MODEL, answer_examples, planned_examples
+from safe_on_clean_text.models.llm.run import answer_examples, planned_examples
 from safe_on_clean_text.models.predictions import check_probabilities, save_predictions
 from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
 from safe_on_clean_text.text import word_count
@@ -93,7 +93,7 @@ def export(config: dict) -> None:
 
     # The dataset's LLMs (SDCNL: Qwen only).
     for key in llm_config["models"]:
-        model_name = llm_config["api_model"] if key == API_MODEL else llm_config["local_models"][key]
+        settings = llm_config["model_settings"][key]
         prefix = llm_config["answer_prefix"] if key in llm_config["answer_prefix_models"] else ""
         for entry in llm_config["run_plan"]:
             examples = planned_examples(config, data_dir, entry["conditions"])
@@ -101,7 +101,7 @@ def export(config: dict) -> None:
             for prompt_id in entry["prompts"]:
                 rows = answer_examples(
                     CachedAnswersOnly(),
-                    model_name,
+                    settings["name"],
                     prompt_id,
                     examples,
                     llm_config,
@@ -124,7 +124,8 @@ def export(config: dict) -> None:
                         "dataset": config["data"]["name"],
                         "model": run_name,
                         "llm": key,
-                        "model_name": model_name,
+                        "model_name": settings["name"],
+                        "revision": settings.get("revision"),
                         "method": METHOD,
                         "prompt": prompt_id,
                         "seed": prompt_id,
