@@ -1,0 +1,5 @@
+split,condition,n,unparsed,mean_mass,share_mass_below_0.9,share_mass_below_0.5,prompt
+pool,clean,1213,0,0.9998964151473125,0.0,0.0,template
+pool,head_25,1213,0,0.9998846708177537,0.0,0.0,template
+pool,tail_25,1213,0,0.9998576651207446,0.0,0.0,template
+pool,chars_160,1213,0,0.9998795315720702,0.0,0.0,template

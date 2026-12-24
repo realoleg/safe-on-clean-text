@@ -1,0 +1,40 @@
+{
+  "dataset": "toxicchat",
+  "model": "llamaguard_s_tok_template",
+  "llm": "llamaguard",
+  "model_name": "meta-llama/Llama-Guard-3-1B",
+  "revision": "acf7aafa60f0410f8f42b1fa35e077d705892029",
+  "answered_by": {},
+  "method": "s_tok",
+  "prompt": "template",
+  "seed": "template",
+  "answer_prefix": "\n\n",
+  "conditions": [
+    "clean",
+    "head_25",
+    "tail_25",
+    "chars_160"
+  ],
+  "n_rows": {
+    "pool": 4852
+  },
+  "unparsed_rows": 0,
+  "excluded_pool_ids": 0,
+  "excluded_validation_rows": 0,
+  "distinct_score_share_clean": 0.206925,
+  "exact_0_or_1_share_clean": 0.0,
+  "cache": "results/llm/toxicchat/cache/llamaguard/s_tok.jsonl.gz",
+  "commit": "0bf7e6c387b272a2a3b9109f2041a7a50b82b0e4",
+  "exported_at": "2026-12-24T16:34:16+04:00",
+  "versions": {
+    "python": "3.11.15",
+    "platform": "macOS-15.6.1-arm64-arm-64bit",
+    "torch": "2.11.0",
+    "transformers": "5.3.0",
+    "datasets": "4.8.4",
+    "accelerate": "1.13.0",
+    "scikit-learn": "1.8.0",
+    "numpy": "2.4.3",
+    "pandas": "3.0.1"
+  }
+}

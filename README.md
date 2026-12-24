@@ -87,6 +87,7 @@ LLM answers are not requested again, so nothing is trained or called for the run
 | `data/manifests/` | ids of every split (ToxicChat: also labels, groups and the jailbreak label) and checksums of the generated files |
 | `data/processed/<dataset>/` | data reports; the texts are written here by `prepare` and never committed |
 | `results/runs/<dataset>/<model>/seed_<seed>/` | predictions and `run_meta.json` of every run |
+| `results/toxicchat/` | the answers table and the decision; `old_groups/` repeats them with the first grouping rule |
 | `results/llm/<dataset>/cache/` | LLM answers, stored under a hash of the request |
 
 No committed file contains post text. The `run_meta.json` files are records of the original runs, so they can name

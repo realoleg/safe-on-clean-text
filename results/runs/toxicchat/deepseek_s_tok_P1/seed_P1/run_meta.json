@@ -1,0 +1,42 @@
+{
+  "dataset": "toxicchat",
+  "model": "deepseek_s_tok_P1",
+  "llm": "deepseek",
+  "model_name": "deepseek-v4-pro",
+  "revision": null,
+  "answered_by": {
+    "deepseek-v4-pro d400d062347a13495558bb956f2a0a0c": 4852
+  },
+  "method": "s_tok",
+  "prompt": "P1",
+  "seed": "P1",
+  "answer_prefix": "",
+  "conditions": [
+    "clean",
+    "head_25",
+    "tail_25",
+    "chars_160"
+  ],
+  "n_rows": {
+    "pool": 4852
+  },
+  "unparsed_rows": 0,
+  "excluded_pool_ids": 0,
+  "excluded_validation_rows": 0,
+  "distinct_score_share_clean": 1.0,
+  "exact_0_or_1_share_clean": 0.0,
+  "cache": "results/llm/toxicchat/cache/deepseek/s_tok.jsonl.gz",
+  "commit": "0bf7e6c387b272a2a3b9109f2041a7a50b82b0e4",
+  "exported_at": "2026-12-24T16:34:16+04:00",
+  "versions": {
+    "python": "3.11.15",
+    "platform": "macOS-15.6.1-arm64-arm-64bit",
+    "torch": "2.11.0",
+    "transformers": "5.3.0",
+    "datasets": "4.8.4",
+    "accelerate": "1.13.0",
+    "scikit-learn": "1.8.0",
+    "numpy": "2.4.3",
+    "pandas": "3.0.1"
+  }
+}
