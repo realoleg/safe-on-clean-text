@@ -1,0 +1,121 @@
+dataset,model,prompt,text,threshold,class,quantity,value,low,high,change,change_low,change_high
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only risk,0.6798437500000001,0.5538429752066116,0.7864234987414599,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only safe,0.08333333333333333,0.02586206896551724,0.21055161943319833,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",both labels,0.2288690476190476,0.125,0.3529812834224599,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",sensitivity,0.9166666666666667,0.7894483805668017,0.9741379310344828,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only risk,0.47100840336134453,0.2777777777777778,0.5742710688391673,-0.21951219512195122,-0.375,-0.0869193608324044
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only safe,0.3055555555555556,0.17821152877999663,0.5079365079365079,0.21428571428571425,0.12902427339508143,0.38888888888888884
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",both labels,0.22413793103448276,0.13114754098360656,0.31887927395525534,0.0,-0.1287357902456912,0.10145541635961677
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",sensitivity,0.6944444444444444,0.49206349206349204,0.8217884712200033,-0.2142857142857142,-0.38888888888888884,-0.12902427339508143
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only risk,0.7572815533980582,0.6929655870445345,0.819672131147541,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only safe,0.10476190476190476,0.04542437650844731,0.1783584858980702,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",both labels,0.13380281690140844,0.07964601769911504,0.2,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",sensitivity,0.8952380952380953,0.8216415141019298,0.9545756234915526,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only risk,0.26618705035971224,0.19443027210884353,0.33076923076923076,-0.4924242424242424,-0.5675870114719035,-0.4156174524834612
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only safe,0.5330900243309002,0.4444202898550724,0.6212223587223588,0.4273115773115773,0.35050257731958767,0.5
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",both labels,0.2,0.13114754098360656,0.2869608265174344,0.06666666666666668,0.0,0.13761467889908258
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",sensitivity,0.46690997566909975,0.3787776412776413,0.5555797101449276,-0.4273115773115773,-0.49999999999999994,-0.3505025773195876
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only risk,0.6209508881922675,0.4444444444444444,0.7211684782608695,-0.07042253521126762,-0.232190349544073,0.07812839673913043
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only safe,0.04720695290447185,0.009615384615384616,0.11866304072856057,-0.03448275862068966,-0.13891666666666666,0.03705450733752619
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",both labels,0.3333333333333333,0.24242424242424243,0.480037037037037,0.1095890410958904,-0.04066507417651496,0.2800175438596491
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",sensitivity,0.9527930470955281,0.8813369592714394,0.9903846153846154,0.034482758620689724,-0.03705450733752626,0.13891666666666658
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only risk,0.40707964601769914,0.3233063719905825,0.480037037037037,-0.34962192279265447,-0.439262407347728,-0.266640625
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only safe,0.1322314049586777,0.056451612903225805,0.24778950155056348,0.026432231020027938,-0.07878778257556515,0.15329870859067937
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",both labels,0.4576271186440678,0.35534176997245176,0.5573961113229127,0.3228346456692913,0.21049043062200956,0.42721914008321776
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Qwen3-4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",sensitivity,0.8677685950413223,0.7522104984494365,0.9435483870967741,-0.026432231020027952,-0.15329870859067932,0.0787877825755652
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only risk,0.7707377675840978,0.691571792693288,0.8727272727272727,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only safe,0.09388354700854701,0.028832547169811325,0.23076923076923078,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",both labels,0.10714285714285714,0.013884132420091323,0.23150252525252524,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, jailbreak",sensitivity,0.9061164529914529,0.7692307692307693,0.9711674528301888,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only risk,0.4025383141762452,0.29521008403361343,0.5295098039215685,-0.3644859813084112,-0.4697192513368984,-0.28125
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only safe,0.41060765718299963,0.23807506053268765,0.5689655172413793,0.2943802521008403,0.19605451936872306,0.40004464285714286
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",both labels,0.1724137931034483,0.037718378756114605,0.3673613785136696,0.07462686567164178,-0.027045795795795795,0.16844781445138265
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",sensitivity,0.5893923428170003,0.43103448275862066,0.7619249394673123,-0.29438025210084034,-0.400044642857143,-0.1960545193687232
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only risk,0.8081095890410959,0.7199824561403508,0.8931316238049359,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only safe,0.09360397196261683,0.031477892186553606,0.16505077046405986,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",both labels,0.09322033898305085,0.025851110461718292,0.18796992481203006,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",sensitivity,0.9063960280373832,0.8349492295359401,0.9685221078134463,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only risk,0.3,0.20830518018018018,0.38984665052461664,-0.5076340326340326,-0.6000349650349651,-0.4206232492997199
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only safe,0.6133264626605359,0.5045871559633027,0.720014705882353,0.5148514851485149,0.42400000000000004,0.6018083083449134
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",both labels,0.08365139949109415,0.02097537878787879,0.17463624338624334,-0.009174311926605505,-0.07627118644067796,0.06483378870673952
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",sensitivity,0.3866735373394641,0.2799852941176471,0.4954128440366973,-0.5148514851485149,-0.6018083083449134,-0.42399999999999993
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only risk,0.6666666666666666,0.5097860962566845,0.7619360902255639,-0.11489917307413322,-0.2698412698412699,0.019801980198019712
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only safe,0.03827838827838828,0.0,0.0975809676129548,-0.057142857142857134,-0.1791350623929533,0.010526315789473682
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",both labels,0.29508196721311475,0.2,0.42857142857142855,0.1764705882352941,0.010508255933952534,0.3809740259740259
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, jailbreak",sensitivity,0.9617216117216116,0.9024190323870454,1.0,0.05714285714285705,-0.01052631578947372,0.1791350623929532
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only risk,0.4362669245647969,0.3434199134199134,0.5181818181818182,-0.37455035971223016,-0.4854691124667067,-0.2704862649534781
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only safe,0.13439106986078014,0.04672353836122582,0.263178947368421,0.04720695290447185,-0.06089421783953384,0.1681753412329383
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",both labels,0.4252849923610295,0.3025119400278097,0.5247586633663367,0.3307086614173228,0.18175548589341695,0.457953660436137
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,Gemma 4 E4B,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",sensitivity,0.8656089301392199,0.7368210526315789,0.9532764616387742,-0.0472069529044718,-0.1681753412329384,0.060894217839533804
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only risk,0.8632478632478633,0.7777508090614886,0.9464285714285714,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only safe,0.0784313725490196,0.030303030303030304,0.15789473684210525,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, jailbreak",both labels,0.04470948827292111,0.0,0.13640282131661438,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, jailbreak",sensitivity,0.9215686274509803,0.8421052631578947,0.9696969696969697,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only risk,0.40310544053923925,0.29241423670668953,0.5802861952861953,-0.45794392523364486,-0.5357305194805195,-0.32347689075630265
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only safe,0.5161290322580645,0.34478898610396297,0.6320899114362726,0.4328828828828829,0.27692307692307694,0.535371758825367
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",both labels,0.07547169811320754,0.008928571428571428,0.19299660441426145,0.016393442622950817,-0.05042229012817248,0.15625
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",sensitivity,0.4838709677419355,0.3672978806907378,0.6552110138960371,-0.4328828828828829,-0.5353717588253669,-0.27692307692307705
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only risk,0.8206337687469762,0.7294328849656719,0.8849071887528146,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only safe,0.10331143951833607,0.03595689819825555,0.19298245614035087,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",both labels,0.07086614173228346,0.014687885643767997,0.16129846855653307,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",sensitivity,0.8966885604816639,0.8050847457627118,0.9640431018017445,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only risk,0.3333333333333333,0.23007022813996914,0.41668689320388347,-0.48518437225636524,-0.5538636363636364,-0.40384174311926613
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only safe,0.5555555555555556,0.46153846153846156,0.6695399515738498,0.45112781954887216,0.3749470338983051,0.522736013986014
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",both labels,0.10801088858642816,0.025835351952123112,0.2132615546218487,0.03305785123966942,-0.017861164736164743,0.09090909090909091
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",sensitivity,0.4444444444444445,0.32794393939393934,0.5384615384615384,-0.4512276265885954,-0.522736013986014,-0.37494703389830525
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only risk,0.49082491582491583,0.3796049083063646,0.6604120421753606,-0.36923076923076925,-0.45999999999999996,-0.24588617383235392
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only safe,0.06060606060606061,0.018518518518518517,0.14821802935010475,-0.0182652210175146,-0.10477443609022558,0.07464798648268091
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, jailbreak",both labels,0.44794745484400655,0.2698260073260073,0.5607595842075147,0.3846153846153846,0.24615384615384617,0.5042092512680748
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, jailbreak",sensitivity,0.9393939393939394,0.8517819706498951,0.9814814814814814,0.018265221017514544,-0.07464798648268083,0.10540935672514606
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only risk,0.4570482497634816,0.36921985815602837,0.5327258566978192,-0.362962962962963,-0.44799694548872177,-0.25956064356435643
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only safe,0.12237556893260901,0.040983606557377046,0.22034231949819832,0.015094554568238779,-0.09999999999999999,0.13224729815638905
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",both labels,0.42204813535088764,0.335763871165331,0.5116577221228384,0.34913147648996706,0.23477727272727275,0.4513868403802032
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,0.0,0.0
+ToxicChat,GPT-4.1 mini,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",sensitivity,0.8776244310673911,0.7796576805018016,0.959016393442623,-0.015094554568238772,-0.13224729815638908,0.09999999999999998
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only risk,0.9557522123893806,0.875,0.9901984580239863,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, jailbreak",only safe,0.040161290322580645,0.0,0.0975609756097561,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, jailbreak",both labels,0.0,0.0,0.03636917960088691,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.03178571428571425,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, jailbreak",sensitivity,0.9594594594594594,0.880911330049261,1.0,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only risk,0.6206896551724138,0.39645935960591133,0.7339449541284404,-0.33333333333333337,-0.5349375538329028,-0.23475416497358798
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",only safe,0.35767590618336886,0.2363507718696398,0.5818181818181818,0.3194576799792082,0.2166554054054054,0.5152037617554859
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",both labels,0.01702158481819499,0.0,0.07576237054085155,0.0136986301369863,0.0,0.06062599681020732
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",empty,0.0,0.0,0.05002118644067795,0.0,0.0,0.02781862745098036
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, jailbreak",sensitivity,0.6408253205128205,0.414453477868112,0.7636492281303602,-0.3217391304347826,-0.5185555555555557,-0.21697327044025164
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only risk,0.8272727272727273,0.7547087057265807,0.8796538142620233,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",only safe,0.1335680751173709,0.06502753737214792,0.22331055186509965,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",both labels,0.036036036036036036,0.0,0.09097449313276645,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.030546186164861815,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,whole text,"whole texts, 90%","risk, no jailbreak",sensitivity,0.8664319248826291,0.7611373933901919,0.9349724626278522,0.0,0.0,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only risk,0.2813657407407407,0.1904663518299882,0.3571695095948827,-0.5445986562942009,-0.6190476190476191,-0.4761904761904762
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",only safe,0.659884321421194,0.5491763098682096,0.769298245614035,0.5241657397107897,0.45762054920509787,0.5926129426129426
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",both labels,0.05017985611510792,0.0,0.14686398872445383,0.014652211249463285,-0.01904761904761905,0.07970404758450599
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",empty,0.0,0.0,0.049191954423904186,0.0,0.0,0.023269656699889243
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"whole texts, 90%","risk, no jailbreak",sensitivity,0.338782864006406,0.21092722039473685,0.4508236901317904,-0.5245901639344264,-0.5937647405660378,-0.4587060397553516
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only risk,0.7379796578825706,0.5768939393939393,0.8267754391278013,-0.2142857142857143,-0.3571986607142857,-0.13391369047619045
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, jailbreak",only safe,0.03463268365817092,0.0,0.08771929824561403,-0.00772304389312977,-0.059701492537313425,0.04445273631840796
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, jailbreak",both labels,0.22439443066946405,0.14912280701754385,0.36587398373983737,0.22115384615384615,0.14285714285714285,0.3582381063432835
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, jailbreak",empty,0.0,0.0,0.0,0.0,-0.03178571428571428,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, jailbreak",sensitivity,0.965367316341829,0.9122807017543859,1.0,0.008163401306144236,-0.04445273631840802,0.07695312500000002
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only risk,0.45454545454545453,0.3740939958313723,0.5328005464480875,-0.37233828341303804,-0.4489839156001383,-0.2857142857142858
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",only safe,0.14285714285714285,0.06503500451671185,0.2476450448783195,0.008333333333333331,-0.09323358050847459,0.1278498666019888
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",both labels,0.40186915887850466,0.29508196721311475,0.500093984962406,0.36752136752136755,0.2539348370927318,0.474250566644732
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",empty,0.0,0.0,0.0,0.0,-0.030546186164861825,0.0
+ToxicChat,DeepSeek V4 Pro,main prompt,first 25%,"same cut, 90%","risk, no jailbreak",sensitivity,0.8571428571428572,0.7523549551216804,0.9349649954832883,-0.008032258064516073,-0.12664352797060036,0.10854504592534683

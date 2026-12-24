@@ -1,0 +1,24 @@
+item,type,output (under results/paper),source
+Figure 1: the queue moves the wrong way,main figure,figures/figure1_wrong_way,results/runs/*/*/seed_*/predictions.csv.gz
+Table 1: whole against cut texts,main table,tables/table1_main.csv,results/runs/*/*/seed_*/predictions.csv.gz
+Table 2: remedies on cut Dreaddit posts,main table,tables/table2_remedies.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+Table 3: people and models,main table,tables/table3_people.csv,"data/annotations/dreaddit_visibility.csv, results/runs/dreaddit/*/seed_*/predictions.csv.gz"
+"Words kept, all models, Dreaddit",appendix figure,figures/appendix_words_kept,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+Other levels: 95% and 80%,appendix table,tables/appendix_alpha.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
+Other cuts,appendix table,tables/appendix_cuts.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
+Answers to texts without the risk label,appendix table,tables/appendix_other_class.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
+Encoders and TF-IDF,appendix table,tables/appendix_encoders.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+Two other prompt wordings,appendix table,tables/appendix_prompts.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+Typos and word deletion,appendix table,tables/appendix_typos_deletion.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+SDCNL,appendix table,tables/appendix_sdcnl.csv,results/runs/sdcnl/*/seed_*/predictions.csv.gz
+Moderators on ToxicChat,appendix table,tables/appendix_moderators.csv,results/runs/toxicchat/*/seed_*/predictions.csv.gz
+Toxic messages with and without a jailbreak label,appendix table,tables/appendix_jailbreak.csv,results/runs/toxicchat/*/seed_*/predictions.csv.gz
+Stricter thresholds,appendix table,tables/appendix_thresholds.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
+"Warning minus neutral line, paired",appendix table,tables/appendix_warning.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+Second answers to the same posts,appendix table,tables/appendix_repeatability.csv,"results/llm/dreaddit/repeat_*.csv.gz, results/runs/dreaddit/*/seed_*/predictions.csv.gz"
+"People and all models, all groups",appendix table,tables/appendix_people_all_models.csv,"data/annotations/dreaddit_visibility.csv, results/runs/dreaddit/*/seed_*/predictions.csv.gz"
+What people see,appendix table,tables/appendix_people_answers.csv,data/annotations/dreaddit_visibility.csv
+Agreement of the raters,appendix table,tables/appendix_agreement.csv,data/annotations/dreaddit_visibility.csv
+"Decision rule, first and fixed splits",appendix table,tables/appendix_decision_rule.csv,"results/toxicchat/old_splits/decision.json, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
+Data counts,appendix table,tables/appendix_data.csv,"data/manifests/*.csv, results/runs/*/*/seed_*/predictions.csv.gz"
+Numbers quoted in the text,numbers,numbers.csv,the tables named in its source column

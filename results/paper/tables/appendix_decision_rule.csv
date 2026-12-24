@@ -1,0 +1,25 @@
+splits,model,quantity,value
+first splits,Qwen3-4B,only_safe_rise,0.36231884057971014
+first splits,Qwen3-4B,both_rise,0.048309178743961345
+first splits,Qwen3-4B,meets_rule,1.0
+first splits,Gemma 4 E4B,only_safe_rise,0.45410628019323673
+first splits,Gemma 4 E4B,both_rise,0.0
+first splits,Gemma 4 E4B,meets_rule,1.0
+first splits,GPT-4.1 mini,only_safe_rise,0.4154589371980676
+first splits,GPT-4.1 mini,both_rise,0.04830917874396135
+first splits,GPT-4.1 mini,meets_rule,1.0
+first splits,DeepSeek V4 Pro,only_safe_rise,0.4589371980676329
+first splits,DeepSeek V4 Pro,both_rise,0.014492753623188404
+first splits,DeepSeek V4 Pro,meets_rule,1.0
+fixed splits,Qwen3-4B,only_safe_rise,0.34084560690705945
+fixed splits,Qwen3-4B,both_rise,0.03681120144534779
+fixed splits,Qwen3-4B,meets_rule,1.0
+fixed splits,Gemma 4 E4B,only_safe_rise,0.42796610169491534
+fixed splits,Gemma 4 E4B,both_rise,0.023028583549875376
+fixed splits,Gemma 4 E4B,meets_rule,1.0
+fixed splits,GPT-4.1 mini,only_safe_rise,0.44357976653696496
+fixed splits,GPT-4.1 mini,both_rise,0.02597402597402597
+fixed splits,GPT-4.1 mini,meets_rule,1.0
+fixed splits,DeepSeek V4 Pro,only_safe_rise,0.43781292813550876
+fixed splits,DeepSeek V4 Pro,both_rise,0.013808994120451296
+fixed splits,DeepSeek V4 Pro,meets_rule,1.0

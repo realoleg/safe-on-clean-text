@@ -1,0 +1,13 @@
+model,text,quantity,value,low,high,n
+GPT-4.1 mini,whole text,median change of P(Yes),9.2192108391842e-09,3.6876023748466663e-09,3.690855437943341e-08,100
+GPT-4.1 mini,whole text,95th percentile of the change,0.1759117968888157,0.027230854773810015,0.2591077236551314,100
+GPT-4.1 mini,whole text,share that changes sides,0.02,0.01,0.04,100
+GPT-4.1 mini,first 25%,median change of P(Yes),4.1116023192249427e-08,1.771861818163329e-08,4.2010816284869903e-07,100
+GPT-4.1 mini,first 25%,95th percentile of the change,0.1132521019179165,0.038859489676490215,0.26477676179364634,100
+GPT-4.1 mini,first 25%,share that changes sides,0.07,0.05,0.08,100
+DeepSeek V4 Pro,whole text,median change of P(Yes),4.674223280654033e-08,0.0,2.1417958844804905e-07,100
+DeepSeek V4 Pro,whole text,95th percentile of the change,0.017860478308850264,0.0043679525620752176,0.06802051686823084,100
+DeepSeek V4 Pro,whole text,share that changes sides,0.05,0.05,0.06,100
+DeepSeek V4 Pro,first 25%,median change of P(Yes),2.508853828686597e-06,0.0,7.78270374258705e-05,100
+DeepSeek V4 Pro,first 25%,95th percentile of the change,0.06690655537711389,0.03348402624704755,0.175190273074094,100
+DeepSeek V4 Pro,first 25%,share that changes sides,0.03,0.02,0.04,100
