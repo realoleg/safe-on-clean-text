@@ -10,8 +10,8 @@ REQUIRED = ["id", "split", "condition", "label", "n_words"]
 
 
 def test_every_run_folder_is_found():
-    # Dreaddit 29 (TF-IDF, 15 encoder, 13 LLM), SDCNL 7 (TF-IDF, 5 DistilBERT, 1 Qwen).
-    assert len(RUN_FOLDERS) == 36
+    # Dreaddit 25 (TF-IDF, 15 encoder, 9 LLM), SDCNL 7 (TF-IDF, 5 DistilBERT, 1 Qwen).
+    assert len(RUN_FOLDERS) == 32
 
 
 @pytest.mark.parametrize("run_dir", RUN_FOLDERS, ids=lambda p: str(p.relative_to(REPO / "results/runs")))

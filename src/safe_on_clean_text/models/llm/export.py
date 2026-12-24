@@ -6,11 +6,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from safe_on_clean_text.models.encoders import check_probabilities
 from safe_on_clean_text.models.llm.cache import AnswerCache
-from safe_on_clean_text.models.llm.confidence import NUMBER_PATTERN
+from safe_on_clean_text.models.llm.confidence import METHOD
 from safe_on_clean_text.models.llm.run import API_MODEL, answer_examples, planned_examples
-from safe_on_clean_text.models.predictions import save_predictions
+from safe_on_clean_text.models.predictions import check_probabilities, save_predictions
 from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
 from safe_on_clean_text.text import word_count
 
@@ -31,14 +30,13 @@ class CachedAnswersOnly:
 
 
 def prediction_frame(
-    rows: list[dict[str, Any]], examples: list[tuple[Any, str, str, str]], method: str, labels: pd.Series
+    rows: list[dict[str, Any]], examples: list[tuple[Any, str, str, str]], labels: pd.Series
 ) -> pd.DataFrame:
     """
     Rows in the shared schema (no text): id, split, condition, label, n_words, prob_not_stress, prob_stress and
-    log-probability columns logit_not_stress / logit_stress from the most exact cached quantity (their difference is the
-    log-odds; the LAC scores use it): S-tok log P(no), log P(yes); S-verb log(100 - v), log v for the answer v;
-    S-cons log(n - k), log k for k yes-votes of n recognized (all unrecognized: 0, 0, i.e. p = 0.5). Exact 0 / 1 -> -inf.
-    S-tok probabilities are recomputed from P(yes) and P(no), so both tails keep full precision.
+    log-probability columns logit_not_stress = log P(no), logit_stress = log P(yes) (their difference is the log-odds;
+    the LAC scores use it). An exact 0 gives -inf. Probabilities are recomputed from P(yes) and P(no), so both tails keep
+    full precision.
     """
 
     frame = pd.DataFrame(
@@ -50,31 +48,13 @@ def prediction_frame(
     )
     frame["label"] = labels.loc[frame["id"]].to_numpy()
     frame["n_words"] = word_count(pd.Series([example[3] for example in examples])).to_numpy()
-    if method == "s_tok":
-        p_yes = np.array([row["p_yes"] for row in rows], dtype=np.float64)
-        p_no = np.array([row["p_no"] for row in rows], dtype=np.float64)
-        frame["prob_not_stress"] = p_no / (p_yes + p_no)
-        frame["prob_stress"] = p_yes / (p_yes + p_no)
-        weights = np.column_stack([p_no, p_yes])
-    else:
-        prob = np.array([row["p_stress"] for row in rows], dtype=np.float64)
-        frame["prob_not_stress"] = 1.0 - prob
-        frame["prob_stress"] = prob
-        if method == "s_verb":
-            values = np.array(
-                [
-                    float(NUMBER_PATTERN.search(row["answer"]).group()) if not np.isnan(row["p_stress"]) else np.nan
-                    for row in rows
-                ]
-            )
-            weights = np.column_stack([100.0 - values, values])
-        else:
-            yes = np.array([round(row["p_stress"] * row["n_recognized"]) for row in rows], dtype=np.float64)
-            recognized = np.array([row["n_recognized"] for row in rows], dtype=np.float64)
-            weights = np.where(recognized[:, None] > 0, np.column_stack([recognized - yes, yes]), 1.0)
+    p_yes = np.array([row["p_yes"] for row in rows], dtype=np.float64)
+    p_no = np.array([row["p_no"] for row in rows], dtype=np.float64)
+    frame["prob_not_stress"] = p_no / (p_yes + p_no)
+    frame["prob_stress"] = p_yes / (p_yes + p_no)
     with np.errstate(divide="ignore"):
-        frame["logit_not_stress"] = np.log(weights[:, 0])
-        frame["logit_stress"] = np.log(weights[:, 1])
+        frame["logit_not_stress"] = np.log(p_no)
+        frame["logit_stress"] = np.log(p_yes)
     return frame
 
 
@@ -99,7 +79,7 @@ def exclude_unparsed(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]
 
 def export(config: dict) -> None:
     """
-    Cached LLM answers -> one run folder per (LLM, confidence method, prompt) with predictions and run_meta.json (no
+    Cached LLM answers -> one run folder per (LLM, prompt) with predictions and run_meta.json (no
     model calls).
     """
 
@@ -116,28 +96,24 @@ def export(config: dict) -> None:
         model_name = llm_config["api_model"] if key == API_MODEL else llm_config["local_models"][key]
         prefix = llm_config["answer_prefix"] if key in llm_config["answer_prefix_models"] else ""
         for entry in llm_config["run_plan"]:
-            method = entry["method"]
-            if method == "s_cons" and key != API_MODEL:
-                continue
             examples = planned_examples(config, data_dir, entry["conditions"])
-            cache = AnswerCache(cache_dir / key / f"{method}.jsonl.gz")
+            cache = AnswerCache(cache_dir / key / f"{METHOD}.jsonl.gz")
             for prompt_id in entry["prompts"]:
                 rows = answer_examples(
                     CachedAnswersOnly(),
                     model_name,
-                    method,
                     prompt_id,
                     examples,
                     llm_config,
                     cache,
-                    answer_prefix=prefix if method == "s_tok" else "",
+                    answer_prefix=prefix,
                 )
-                frame, counts = exclude_unparsed(prediction_frame(rows, examples, method, labels))
-                check_probabilities(frame[["prob_not_stress", "prob_stress"]].to_numpy(), f"{key}/{method}/{prompt_id}")
+                run_name = f"{key}_{METHOD}_{prompt_id}"
+                frame, counts = exclude_unparsed(prediction_frame(rows, examples, labels))
+                check_probabilities(frame[["prob_not_stress", "prob_stress"]].to_numpy(), run_name)
                 margin = frame["logit_stress"].to_numpy() - frame["logit_not_stress"].to_numpy()
-                assert not np.isnan(margin).any(), f"{key}/{method}/{prompt_id}: NaN log-odds"
+                assert not np.isnan(margin).any(), f"{run_name}: NaN log-odds"
 
-                run_name = f"{key}_{method}_{prompt_id}"
                 run_dir = runs_dir / run_name / f"seed_{prompt_id}"
                 run_dir.mkdir(parents=True, exist_ok=True)
                 save_predictions(frame, run_dir / "predictions.csv.gz")
@@ -149,10 +125,10 @@ def export(config: dict) -> None:
                         "model": run_name,
                         "llm": key,
                         "model_name": model_name,
-                        "method": method,
+                        "method": METHOD,
                         "prompt": prompt_id,
                         "seed": prompt_id,
-                        "answer_prefix": prefix if method == "s_tok" else "",
+                        "answer_prefix": prefix,
                         "conditions": sorted(set(frame["condition"]), key=config["conditions"].index),
                         "n_rows": {
                             split: int((frame["split"] == split).sum()) for split in ["validation", *POOL_SPLITS]

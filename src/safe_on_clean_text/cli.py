@@ -60,7 +60,7 @@ def llm(args: argparse.Namespace) -> None:
     elif args.action == "export":
         export.export(load_config(args.config))
     else:
-        preflight.preflight(load_config(args.config), args.models, args.methods)
+        preflight.preflight(load_config(args.config), args.models)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -118,7 +118,7 @@ def parser() -> argparse.ArgumentParser:
     )
     llm_run.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     with_config(actions.add_parser("export", help="Cached answers -> run folders (no model calls)."))
-    llm_preflight = actions.add_parser("preflight", help="Answer mass and parsing check on validation examples.")
+    llm_preflight = actions.add_parser("preflight", help="Answer mass check on validation examples.")
     with_config(llm_preflight)
     llm_preflight.add_argument(
         "--models",
@@ -126,9 +126,6 @@ def parser() -> argparse.ArgumentParser:
         default=["qwen", "gemma", "gpt"],
         choices=["gpt", "qwen", "gemma"],
         help="LLMs to check (default: qwen gemma gpt).",
-    )
-    llm_preflight.add_argument(
-        "--methods", nargs="+", help="Only these confidence methods: s_tok s_verb s_cons (default: all)."
     )
     return root
 

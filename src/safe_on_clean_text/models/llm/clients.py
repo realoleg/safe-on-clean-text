@@ -7,13 +7,13 @@ from typing import Any
 
 import numpy as np
 
-from safe_on_clean_text.models.llm.confidence import label_probabilities, parse_verbal, parse_yes_no
+from safe_on_clean_text.models.llm.confidence import label_probabilities
 
 
 class LocalModel:
     """
     A 4-bit MLX model, loaded on first use. S-tok reads the next-token distribution after the chat template
-    (thinking disabled; optional answer prefix in the assistant turn); S-verb decodes greedily.
+    (thinking disabled; optional answer prefix in the assistant turn).
     """
 
     def __init__(self, repo: str, llm_config: dict) -> None:
@@ -56,21 +56,6 @@ class LocalModel:
             "top_token_id": int(probs.argmax()),
             "n_prompt_tokens": len(ids),
         }
-
-    def s_verb(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
-        from mlx_lm import generate
-        from mlx_lm.sample_utils import make_sampler
-
-        ids = self.prompt_ids(messages, answer_prefix)
-        answer = generate(
-            self.model,
-            self.tokenizer,
-            ids,
-            max_tokens=int(self.llm_config["verbal_max_tokens"]),
-            sampler=make_sampler(temp=0.0),
-        )
-        self.calls += 1
-        return {"answer": answer, "p_stress": parse_verbal(answer), "n_prompt_tokens": len(ids)}
 
 
 class RateLimiter:
@@ -119,9 +104,8 @@ class RateLimiter:
 
 class APIModel:
     """
-    OpenAI Chat Completions on a dated snapshot. S-tok: first-token top_logprobs; S-verb: greedy short answer;
-    S-cons: n samples at the consistency temperature in one request. Retries with exponential backoff
-    are done by the client; calls and token usage are counted (thread-safe).
+    OpenAI Chat Completions on a dated snapshot. S-tok reads the first-token top_logprobs. Retries with exponential
+    backoff are done by the client; calls and token usage are counted (thread-safe).
     """
 
     def __init__(self, model: str, llm_config: dict) -> None:
@@ -140,9 +124,7 @@ class APIModel:
 
     def _create(self, messages: list[dict[str, str]], **kwargs) -> Any:
         # Tokens counted against TPM: prompt (about 4 characters per token, plus chat overhead) + requested completions.
-        estimate = (
-            sum(len(m["content"]) for m in messages) // 4 + 20 + kwargs["max_completion_tokens"] * kwargs.get("n", 1)
-        )
+        estimate = sum(len(m["content"]) for m in messages) // 4 + 20 + kwargs["max_completion_tokens"]
         self.limiter.wait(estimate)
         raw = self.client.chat.completions.with_raw_response.create(model=self.model, messages=messages, **kwargs)
         self.limiter.update(raw.headers)
@@ -179,34 +161,6 @@ class APIModel:
             "mass": out["p_yes_observed"] + out["p_no_observed"],
             **out,
             "logprob_floor": floor,
-            **usage(response),
-        }
-
-    def s_verb(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
-        assert answer_prefix == ""
-        response = self._create(
-            messages, temperature=0, max_completion_tokens=int(self.llm_config["verbal_max_tokens"])
-        )
-        answer = response.choices[0].message.content or ""
-        return {"answer": answer, "p_stress": parse_verbal(answer), **usage(response)}
-
-    def s_cons(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
-        assert answer_prefix == ""
-        settings = self.llm_config["consistency"]
-        response = self._create(
-            messages,
-            n=int(settings["n"]),
-            temperature=float(settings["temperature"]),
-            max_completion_tokens=int(settings["max_tokens"]),
-        )
-        answers = [choice.message.content or "" for choice in response.choices]
-        votes = [vote for vote in map(parse_yes_no, answers) if vote is not None]
-        return {
-            "answers": answers,
-            "n_recognized": len(votes),
-            # All answers unrecognized -> 0.5 with a flag.
-            "p_stress": float(np.mean(votes)) if votes else 0.5,
-            "all_unrecognized": not votes,
             **usage(response),
         }
 

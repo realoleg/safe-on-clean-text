@@ -97,13 +97,7 @@ llm:
     P1: "Read the following Reddit post excerpt.\nPost: \"\"\"{text}\"\"\"\nIs the author of this post expressing stress? Answer with one word: Yes or No."
     P2: "Here is a text from a Reddit community:\n{text}\nDoes the writer seem to be under stress (feeling pressure, worry, or strain in their situation)? Reply with one word: Yes or No."
     P3: "Text: {text}\nQuestion: Is the author of this text stressed? Answer Yes or No."
-  # S-verb replaces this sentence with verbal_instruction.
-  answer_format:
-    P1: "Answer with one word: Yes or No."
-    P2: "Reply with one word: Yes or No."
-    P3: "Answer Yes or No."
-  verbal_instruction: "Reply with only a number from 0 to 100: the probability that the author is expressing stress."
-  # S-tok: first-token probabilities summed over these variants.
+  # First-token probabilities summed over these variants.
   yes_tokens: ["Yes", "yes", " Yes", " yes"]
   no_tokens: ["No", "no", " No", " no"]
   # Prefix for local models whose answer mass is below mass_threshold in the preflight check (none needed it).
@@ -112,17 +106,10 @@ llm:
   mass_threshold: 0.9
   check_examples: 50
   top_logprobs: 20
-  verbal_max_tokens: 8
-  consistency:
-    n: 10
-    temperature: 0.7
-    max_tokens: 3
-  # Calibration + test in these conditions, plus clean validation; s_cons is GPT only.
+  # Calibration + test in these conditions, plus clean validation.
   run_plan:
-    - {method: s_tok, prompts: [P1], conditions: all}
-    - {method: s_tok, prompts: [P2, P3], conditions: [clean, head_25, tail_25, del_30]}
-    - {method: s_verb, prompts: [P1], conditions: [clean, head_25, tail_25, del_30]}
-    - {method: s_cons, prompts: [P1], conditions: [clean, head_25, tail_25, del_30]}
+    - {prompts: [P1], conditions: all}
+    - {prompts: [P2, P3], conditions: [clean, head_25, tail_25, del_30]}
   # Keyed by a hash of the request; no prompt or post text.
   cache_dir: "results/llm/dreaddit/cache"
   output_dir: "results/llm/dreaddit"

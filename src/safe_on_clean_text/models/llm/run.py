@@ -12,7 +12,7 @@ from safe_on_clean_text.config import load_config
 from safe_on_clean_text.degradations import load_condition_texts, select_condition_texts
 from safe_on_clean_text.models.llm.cache import AnswerCache, cache_key, drop_rows_written_since
 from safe_on_clean_text.models.llm.clients import APIModel, LocalModel
-from safe_on_clean_text.models.llm.confidence import generation_settings
+from safe_on_clean_text.models.llm.confidence import METHOD, generation_settings
 from safe_on_clean_text.models.llm.prompts import build_messages
 from safe_on_clean_text.models.metal_guard import run_guarded
 from safe_on_clean_text.provenance import timestamp
@@ -39,31 +39,31 @@ def planned_examples(config: dict, data_dir: Path, conditions: list[str] | str) 
     return examples
 
 
-def summarize_answers(rows: list[dict[str, Any]], method: str, prompt_id: str) -> pd.DataFrame:
+def summarize_answers(rows: list[dict[str, Any]], prompt_id: str) -> pd.DataFrame:
     """
-    Per (split, condition): n, unparsed answers, S-tok mean mass and shares of rows with mass < 0.9 and < 0.5
-    (no exclusions) and, for GPT S-tok, examples whose Yes/No variants were missing from the top
+    Per (split, condition): n, unparsed answers, mean mass and shares of rows with mass < 0.9 and < 0.5
+    (no exclusions) and, for GPT, examples whose Yes/No variants were missing from the top
     logprobs (any variant; a whole label).
     """
 
     frame = pd.DataFrame(rows)
     frame["unparsed"] = frame["p_stress"].isna()
-    aggregations = {"n": ("id", "size"), "unparsed": ("unparsed", "sum")}
-    if method == "s_tok":
-        frame["mass_below_0.9"] = frame["mass"] < 0.9
-        frame["mass_below_0.5"] = frame["mass"] < 0.5
-        aggregations["mean_mass"] = ("mass", "mean")
-        aggregations["share_mass_below_0.9"] = ("mass_below_0.9", "mean")
-        aggregations["share_mass_below_0.5"] = ("mass_below_0.5", "mean")
+    frame["mass_below_0.9"] = frame["mass"] < 0.9
+    frame["mass_below_0.5"] = frame["mass"] < 0.5
+    aggregations = {
+        "n": ("id", "size"),
+        "unparsed": ("unparsed", "sum"),
+        "mean_mass": ("mass", "mean"),
+        "share_mass_below_0.9": ("mass_below_0.9", "mean"),
+        "share_mass_below_0.5": ("mass_below_0.5", "mean"),
+    }
     if "n_missing_yes" in frame:
         frame["any_variant_missing"] = (frame["n_missing_yes"] + frame["n_missing_no"]) > 0
         frame["label_missing"] = (frame["n_missing_yes"] == 4) | (frame["n_missing_no"] == 4)
         aggregations["any_variant_missing"] = ("any_variant_missing", "sum")
         aggregations["label_missing"] = ("label_missing", "sum")
-    if method == "s_cons":
-        aggregations["all_unrecognized"] = ("all_unrecognized", "sum")
     out = frame.groupby(["split", "condition"], sort=False).agg(**aggregations).reset_index()
-    return out.assign(method=method, prompt=prompt_id)
+    return out.assign(prompt=prompt_id)
 
 
 def answer_run_plan(config: dict, model_key: str) -> None:
@@ -80,11 +80,8 @@ def answer_run_plan(config: dict, model_key: str) -> None:
 
     summaries = []
     for entry in llm_config["run_plan"]:
-        method = entry["method"]
-        if method == "s_cons" and model_key != API_MODEL:
-            continue
         examples = planned_examples(config, data_dir, entry["conditions"])
-        cache = AnswerCache(cache_dir / f"{method}.jsonl.gz")
+        cache = AnswerCache(cache_dir / f"{METHOD}.jsonl.gz")
         for prompt_id in entry["prompts"]:
             rows: list[dict[str, Any]] = []
             start = time.perf_counter()
@@ -93,20 +90,19 @@ def answer_run_plan(config: dict, model_key: str) -> None:
                 rows += answer_examples(
                     model,
                     model_name,
-                    method,
                     prompt_id,
                     examples[offset : offset + CHUNK],
                     llm_config,
                     cache,
-                    answer_prefix=prefix if method == "s_tok" else "",
+                    answer_prefix=prefix,
                     workers=workers,
                 )
                 print(
-                    f"[{timestamp()}] {model_key} {method} {prompt_id}: {len(rows)}/{len(examples)} "
+                    f"[{timestamp()}] {model_key} {METHOD} {prompt_id}: {len(rows)}/{len(examples)} "
                     f"(+{model.calls - calls_before} calls, {time.perf_counter() - start:.0f} s)",
                     flush=True,
                 )
-            summaries.append(summarize_answers(rows, method, prompt_id))
+            summaries.append(summarize_answers(rows, prompt_id))
 
     summary = pd.concat(summaries, ignore_index=True)
     output = Path(llm_config["output_dir"]) / f"{model_key}_run_summary.csv"
@@ -163,7 +159,6 @@ def run_model(config_path: str, model: str, worker: bool = False) -> None:
 def answer_examples(
     model: LocalModel | APIModel,
     model_name: str,
-    method: str,
     prompt_id: str,
     examples: list[tuple[Any, str, str, str]],
     llm_config: dict,
@@ -177,16 +172,16 @@ def answer_examples(
     workers > 1 answers in parallel threads (API models only).
     """
 
-    settings = generation_settings(llm_config, method, answer_prefix)
+    settings = generation_settings(llm_config, answer_prefix)
 
     def answer(example: tuple[Any, str, str, str]) -> dict[str, Any]:
         example_id, split_name, condition, text = example
-        messages = build_messages(llm_config, prompt_id, method, text)
-        key = cache_key(model_name, method, messages, settings)
+        messages = build_messages(llm_config, prompt_id, text)
+        key = cache_key(model_name, METHOD, messages, settings)
         row = cache.get(key)
         if row is None:
             start = time.perf_counter()
-            result = getattr(model, method)(messages, answer_prefix)
+            result = model.s_tok(messages, answer_prefix)
             row = {
                 "key": key,
                 "id": example_id,
