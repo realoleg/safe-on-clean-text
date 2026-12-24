@@ -13,13 +13,14 @@ from sklearn.feature_extraction.text import CountVectorizer
 from safe_on_clean_text.data.dreaddit import normalize_text_key
 from safe_on_clean_text.text import word_count
 
-COLUMNS = ["id", "conv_id", "group", "group_old", "label", "text"]
+COLUMNS = ["id", "conv_id", "group", "group_old", "label", "jailbreak", "text"]
 LABEL_NAMES = {1: "toxic", 0: "other"}
 
 
 def load_messages(dataset_name: str, subset: str, revision: str) -> pd.DataFrame:
     """
-    User messages of the official train and test parts together. id = row number (train, then test); label = toxicity.
+    User messages of the official train and test parts together. id = row number (train, then test); label = toxicity;
+    jailbreak = the dataset's own label, used only to describe results.
     """
 
     parts = load_dataset(dataset_name, subset, revision=revision)
@@ -29,6 +30,7 @@ def load_messages(dataset_name: str, subset: str, revision: str) -> pd.DataFrame
             "id": raw.index,
             "conv_id": raw["conv_id"],
             "label": raw["toxicity"].astype(int),
+            "jailbreak": raw["jailbreaking"].astype(int),
             "text": raw["user_input"].astype(str).str.strip(),
             "human_annotation": raw["human_annotation"],
         }

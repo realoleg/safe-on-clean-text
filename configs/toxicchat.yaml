@@ -10,7 +10,7 @@ data:
   splits: [check, pool]
   pool_splits: [pool]
   degraded_splits: [check, pool]
-  manifest_columns: [id, conv_id, label, group, group_old]
+  manifest_columns: [id, conv_id, label, group, group_old, jailbreak]
   split: null
   # Human-annotated messages of the official train and test parts.
   min_words: 20
