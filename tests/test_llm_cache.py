@@ -9,8 +9,8 @@ CACHE_FILES = sorted((REPO / "results/llm").rglob("*.jsonl.gz"))
 
 
 def test_cache_rows_hold_no_text():
-    # Dreaddit: GPT, Qwen, Gemma, DeepSeek; SDCNL: Qwen; ToxicChat: the seven models of the check.
-    assert len(CACHE_FILES) == 12
+    # Dreaddit: GPT, Qwen, Gemma, DeepSeek, second answers of GPT and DeepSeek; SDCNL: Qwen; ToxicChat: the seven models of the check.
+    assert len(CACHE_FILES) == 14
     for path in CACHE_FILES:
         with gzip.open(path, "rt", encoding="utf-8") as handle:
             for line in handle:

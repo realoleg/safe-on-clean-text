@@ -1,0 +1,40 @@
+{
+  "dataset": "dreaddit",
+  "model": "gemma_s_tok_P1neutral",
+  "llm": "gemma",
+  "model_name": "mlx-community/gemma-4-e4b-it-OptiQ-4bit",
+  "revision": "e1404a83551b6eb571dc5fb0de93e52310399bcd",
+  "answered_by": {},
+  "method": "s_tok",
+  "prompt": "P1neutral",
+  "seed": "P1neutral",
+  "answer_prefix": "",
+  "conditions": [
+    "clean",
+    "head_25"
+  ],
+  "n_rows": {
+    "validation": 0,
+    "calibration": 1400,
+    "test": 1430
+  },
+  "unparsed_rows": 0,
+  "excluded_pool_ids": 0,
+  "excluded_validation_rows": 0,
+  "distinct_score_share_clean": 1.0,
+  "exact_0_or_1_share_clean": 0.0,
+  "cache": "results/llm/dreaddit/cache/gemma/s_tok.jsonl.gz",
+  "commit": "8def6ccc7ab5276637ae8702b7050bd7cb411881",
+  "exported_at": "2026-12-24T22:12:49+04:00",
+  "versions": {
+    "python": "3.11.15",
+    "platform": "macOS-15.6.1-arm64-arm-64bit",
+    "torch": "2.11.0",
+    "transformers": "5.3.0",
+    "datasets": "4.8.4",
+    "accelerate": "1.13.0",
+    "scikit-learn": "1.8.0",
+    "numpy": "2.4.3",
+    "pandas": "3.0.1"
+  }
+}
