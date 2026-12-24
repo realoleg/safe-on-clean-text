@@ -75,6 +75,10 @@ evaluation:
   n_replicates: 1000
   group_column: post_id
   resplit_folds: 2
+  # Share of risk texts at which the queue is counted.
+  queue_risk_share: 0.10
+  # Models evaluated at the same time by `answers`.
+  workers: 4
 
 llm:
   models: [gpt, qwen, gemma]

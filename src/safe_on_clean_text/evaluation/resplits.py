@@ -9,16 +9,18 @@ from sklearn.model_selection import StratifiedGroupKFold
 from safe_on_clean_text.conformal.scores import score_frame
 
 
-def load_pool(data_dir: Path, pool_splits: list[str], group_column: str) -> pd.DataFrame:
+def load_pool(
+    data_dir: Path, pool_splits: list[str], group_column: str, extra_columns: list[str] | None = None
+) -> pd.DataFrame:
     """
     The resplit pool: the rows of pool_splits in that order, with the columns the evaluation needs;
-    "group" = the column resplits keep together (post, author or near-identical messages).
+    "group" = the column resplits keep together (post, author or near-identical messages); extra_columns are kept.
     """
 
     pool = pd.concat(
         [pd.read_csv(data_dir / f"{name}.csv").assign(split=name) for name in pool_splits], ignore_index=True
     )
-    return pool.assign(group=pool[group_column])[["id", "group", "label", "split"]]
+    return pool.assign(group=pool[group_column])[["id", "group", "label", "split", *(extra_columns or [])]]
 
 
 def make_replicates(pool: pd.DataFrame, n_replicates: int, n_folds: int) -> list[tuple[np.ndarray, np.ndarray]]:

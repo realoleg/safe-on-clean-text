@@ -68,3 +68,15 @@ llm:
 
 evaluation:
   group_column: "group"
+  queue_risk_share: 0.073
+  # Risk texts are also reported with and without this label.
+  subgroup_column: jailbreak
+
+# docs/decision_rule.md. GPT-4.1 mini stands for GPT-6 Luna, see llm.models.
+decision_rule:
+  models: [qwen_s_tok_P1, gemma_s_tok_P1, gpt_s_tok_P1, deepseek_s_tok_P1]
+  condition: head_25
+  alpha: 0.1
+  min_only_safe_rise: 0.20
+  max_both_rise: 0.10
+  min_models: 3

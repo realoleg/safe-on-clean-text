@@ -5,6 +5,8 @@ Command line of the study: `safe-on-clean-text <command>` (also `python -m safe_
 from __future__ import annotations
 
 import argparse
+import logging
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -13,6 +15,8 @@ from safe_on_clean_text.config import load_config
 DREADDIT = "configs/dreaddit.yaml"
 SDCNL = "configs/sdcnl.yaml"
 TOXICCHAT = "configs/toxicchat.yaml"
+
+logger = logging.getLogger(__name__)
 
 
 def prepare(config_paths: list[str]) -> None:
@@ -41,6 +45,33 @@ def report(args: argparse.Namespace) -> None:
         f"alpha = {main_alpha}; medians over resplits (c1_below_band = share of resplits below the c1 reference band):"
     )
     print(view.round(4).to_string())
+
+
+def answers(args: argparse.Namespace) -> None:
+    from safe_on_clean_text.evaluation.answers import answers_table, decide
+    from safe_on_clean_text.provenance import commit_hash, save_json, timestamp
+
+    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s")
+    config = load_config(args.config)
+    runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
+    models = args.models or sorted(path.name for path in runs_dir.iterdir() if path.is_dir())
+    table = answers_table(config, models, args.group_column, args.n_replicates)
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    table.to_csv(output_dir / "answers.csv", index=False)
+    meta = {
+        "dataset": config["data"]["name"],
+        "group_column": args.group_column or config["evaluation"]["group_column"],
+        "n_replicates": args.n_replicates or config["evaluation"]["n_replicates"],
+        "commit": commit_hash(),
+        "created_at": timestamp(),
+    }
+    rule = config.get("decision_rule")
+    if rule and set(rule["models"]) <= set(models):
+        decision = {"rule": decide(table, rule), "empty_counts_as_both": decide(table, rule, both="both_or_empty")}
+        save_json({**meta, **decision}, output_dir / "decision.json")
+        logger.info("the finding replicates: %s", decision["rule"]["replicates"])
+    logger.info("%d rows for %d models in %s", len(table), len(models), output_dir)
 
 
 def train(args: argparse.Namespace) -> None:
@@ -89,6 +120,15 @@ def parser() -> argparse.ArgumentParser:
     )
     report_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
 
+    answers_parser = commands.add_parser(
+        "answers", help="Answers, sensitivity, queue and AUROC of stored runs; the decision rule if the config has one."
+    )
+    with_config(answers_parser)
+    answers_parser.add_argument("--output-dir", required=True, help="Folder for answers.csv and decision.json.")
+    answers_parser.add_argument("--models", nargs="+", help="Run folders (default: all of the dataset).")
+    answers_parser.add_argument("--group-column", help="Column resplits keep together (default from the config).")
+    answers_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
+
     train_parser = commands.add_parser("train", help="Train the TF-IDF baseline or the encoders.")
     # encoder-run (one unguarded run, the child process of `encoders`) is left out of the listing.
     targets = train_parser.add_subparsers(dest="target", required=True, metavar="{baselines,encoders}")
@@ -131,6 +171,8 @@ def main(argv: list[str] | None = None) -> None:
         prepare([args.config] if args.config else [DREADDIT, SDCNL, TOXICCHAT])
     elif args.command == "report":
         report(args)
+    elif args.command == "answers":
+        answers(args)
     elif args.command == "train":
         train(args)
     else:

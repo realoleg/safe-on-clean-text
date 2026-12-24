@@ -28,6 +28,14 @@ stay clean afterwards.
 quick look). It writes `long.parquet` (one row per resplit), `summary.csv` and `report.csv`. Add
 `--config configs/sdcnl.yaml` or `--config configs/toxicchat.yaml` for runs on the other datasets.
 
+`answers` writes one table for all stored runs of a dataset: the shares of the four answers (only risk, only safe, both,
+empty), sensitivity, the queue per 1,000 texts and AUROC, each with its paired change against `clean`. For ToxicChat it
+also applies the decision rule.
+
+```shell
+uv run safe-on-clean-text answers --config configs/toxicchat.yaml --output-dir my_answers
+```
+
 A predictions file needs one row per (id, split, condition) for all calibration and test ids, with the columns `id`,
 `split`, `condition`, `label` (1 = risk class), `n_words`, `prob_stress`, `logit_stress` and `logit_not_stress`. In
 every dataset "stress" in a column name means the risk class.
@@ -76,7 +84,7 @@ LLM answers are not requested again, so nothing is trained or called for the run
 | `src/safe_on_clean_text/` | the package and the command line |
 | `configs/` | all settings; `sdcnl.yaml` and `toxicchat.yaml` extend `dreaddit.yaml` |
 | `docs/decision_rule.md` | definitions and the rule for ToxicChat, fixed before its runs |
-| `data/manifests/` | ids of every split (ToxicChat: also labels and groups) and checksums of the generated files |
+| `data/manifests/` | ids of every split (ToxicChat: also labels, groups and the jailbreak label) and checksums of the generated files |
 | `data/processed/<dataset>/` | data reports; the texts are written here by `prepare` and never committed |
 | `results/runs/<dataset>/<model>/seed_<seed>/` | predictions and `run_meta.json` of every run |
 | `results/llm/<dataset>/cache/` | LLM answers, stored under a hash of the request |
