@@ -57,13 +57,6 @@ encoders:
   num_train_epochs: 3
   weight_decay: 0.01
   warmup_ratio: 0.1
-  # Sentence occlusion on the clean test split.
-  occlusion_models: ["distilbert", "roberta"]
-  # Sentence splitter for occlusion: NLTK punkt_tab at a pinned commit.
-  punkt:
-    url: "https://raw.githubusercontent.com/nltk/nltk_data/4f15a3d89eefe9748ec1c05be495d91289197155/packages/tokenizers/punkt_tab.zip"
-    sha256: "e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106"
-    nltk_dir: "data/nltk"
 
 conformal:
   # Scores s_y = log p_other - log p_y (same sets as LAC 1 - p_y).
@@ -135,12 +128,3 @@ llm:
   output_dir: "results/llm/dreaddit"
   # USD per 1M tokens (checked 2026-10-05), for cost reports only.
   api_price_per_million: {input: 0.40, output: 1.60}
-
-lodo:
-  # Leave-one-domain-out: DistilBERT retrained without the domain, tested on its official test rows.
-  domains: [abuse, anxiety, financial, ptsd, social]
-  model: distilbert
-  seeds: [13, 42, 101]
-  llm_runs: [gpt_s_tok_P1, qwen_s_tok_P1, gemma_s_tok_P1]
-  methods: [M0, M1]
-  n_bootstraps: 1000

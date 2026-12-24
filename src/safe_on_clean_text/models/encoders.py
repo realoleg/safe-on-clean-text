@@ -1,15 +1,12 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 import sys
 import threading
 import time
-import zipfile
 from pathlib import Path
 from typing import Any
 
-import nltk
 import numpy as np
 import pandas as pd
 import safetensors.torch
@@ -37,9 +34,8 @@ from safe_on_clean_text.models.predictions import (
     classification_metrics,
     predicted_labels,
     save_predictions,
-    softmax,
 )
-from safe_on_clean_text.provenance import commit_hash, file_sha256, library_versions, timestamp, save_json
+from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
 
 # A run is flagged as degenerate below this validation macro-F1 (flagged, never rerun or excluded).
 DEGENERATE_VALIDATION_MACRO_F1 = 0.5
@@ -361,120 +357,6 @@ def clear_device_cache() -> None:
         torch.mps.empty_cache()
 
 
-def prepare_punkt(punkt_config: dict) -> None:
-    """
-    NLTK punkt_tab (the sentence splitter of the occlusion analysis) from its pinned URL into
-    <nltk_dir>/tokenizers/punkt_tab, SHA-256 checked; NLTK then searches only nltk_dir, never ~/nltk_data.
-    """
-
-    nltk_dir = Path(punkt_config["nltk_dir"]).resolve()
-    tokenizers = nltk_dir / "tokenizers"
-    archive = tokenizers / "punkt_tab.zip"
-    if not archive.exists():
-        tokenizers.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            [
-                "curl",
-                "-sSL",
-                "--retry",
-                "5",
-                "--retry-delay",
-                "3",
-                "--max-time",
-                "300",
-                "-o",
-                str(archive),
-                punkt_config["url"],
-            ],
-            check=True,
-        )
-    digest = file_sha256(archive)
-    if digest != punkt_config["sha256"]:
-        raise RuntimeError(f"SHA-256 mismatch for {archive}: {digest} != {punkt_config['sha256']}")
-    if not (tokenizers / "punkt_tab").exists():
-        with zipfile.ZipFile(archive) as zipped:
-            zipped.extractall(tokenizers)
-    nltk.data.path[:] = [str(nltk_dir)]
-
-
-def split_sentences(text: str) -> list[str]:
-    """
-    Sentence split with NLTK punkt_tab (English); prepare_punkt must have run.
-    """
-
-    return nltk.sent_tokenize(text)
-
-
-def sentence_occlusion(
-    trainer: Trainer,
-    tokenizer: PreTrainedTokenizerBase,
-    df: pd.DataFrame,
-    max_length: int,
-) -> pd.DataFrame:
-    """
-    For every sentence of every text with >= 2 sentences: change in p(stress) when the sentence is removed.
-    The reference is the text re-joined from all its sentences, so the delta reflects only the removal.
-    Position: first / last / middle sentence.
-    """
-
-    rows: list[dict[str, Any]] = []
-    for example_id, label, text in zip(df["id"], df["label"], df["text"].astype(str)):
-        sentences = split_sentences(text)
-        n_sentences = len(sentences)
-        if n_sentences < 2:
-            continue
-
-        rows.append(
-            {
-                "id": example_id,
-                "label": label,
-                "n_sentences": n_sentences,
-                "sentence_idx": -1,
-                "text": " ".join(sentences),
-            }
-        )
-        for idx in range(n_sentences):
-            rows.append(
-                {
-                    "id": example_id,
-                    "label": label,
-                    "n_sentences": n_sentences,
-                    "sentence_idx": idx,
-                    "text": " ".join(sentences[:idx] + sentences[idx + 1 :]),
-                }
-            )
-
-    variants = pd.DataFrame(rows)
-    logits = predict_logits(trainer, tokenizer, variants["text"], max_length, desc="Tokenizing occlusion")
-    variants["prob_stress"] = softmax(logits)[:, 1]
-
-    is_reference = variants["sentence_idx"] == -1
-    reference = variants[is_reference].set_index("id")["prob_stress"]
-
-    out = variants[~is_reference].drop(columns="text").reset_index(drop=True)
-    out["prob_stress_full"] = out["id"].map(reference)
-    out["delta_prob_stress"] = out["prob_stress"] - out["prob_stress_full"]
-    out["position"] = np.select(
-        [out["sentence_idx"] == 0, out["sentence_idx"] == out["n_sentences"] - 1],
-        ["first", "last"],
-        default="middle",
-    )
-    out = out.rename(columns={"prob_stress": "prob_stress_without"})
-
-    return out[
-        [
-            "id",
-            "label",
-            "n_sentences",
-            "sentence_idx",
-            "position",
-            "prob_stress_full",
-            "prob_stress_without",
-            "delta_prob_stress",
-        ]
-    ]
-
-
 def seed_everything(seed: int) -> None:
     """
     Set random seed for transformer / numpy / pytorch if needed.
@@ -497,10 +379,10 @@ def batch_settings(encoder_config: dict, model_key: str) -> tuple[int, int]:
     return batch_size, accumulation_steps
 
 
-def train_run(config: dict, model_key: str, seed: int, lodo_domain: str | None = None) -> None:
+def train_run(config: dict, model_key: str, seed: int) -> None:
     """
-    One encoder run (no Metal guard; use train_all / train_lodo): fine-tune, reload and check the best checkpoint,
-    predict every split and condition (and sentence occlusion), write the run folder and delete the checkpoint.
+    One encoder run (no Metal guard; use train_all): fine-tune, reload and check the best checkpoint,
+    predict every split and condition, write the run folder and delete the checkpoint.
     """
 
     started_at = timestamp()
@@ -515,11 +397,8 @@ def train_run(config: dict, model_key: str, seed: int, lodo_domain: str | None =
     max_length = int(encoder_config["max_length"])
     batch_size, accumulation_steps = batch_settings(encoder_config, model_key)
 
-    run_tag = Path(dataset) if lodo_domain is None else Path(f"{dataset}_lodo") / lodo_domain
-    if lodo_domain is not None:
-        conditions = ["clean"]
-    run_dir = Path(config["paths"]["runs_dir"]) / run_tag / model_key / f"seed_{seed}"
-    checkpoint_dir = Path(config["paths"]["checkpoints_dir"]) / run_tag / model_key / f"seed_{seed}"
+    run_dir = Path(config["paths"]["runs_dir"]) / dataset / model_key / f"seed_{seed}"
+    checkpoint_dir = Path(config["paths"]["checkpoints_dir"]) / dataset / model_key / f"seed_{seed}"
 
     device = training_device()
     seed_everything(seed)
@@ -532,14 +411,6 @@ def train_run(config: dict, model_key: str, seed: int, lodo_domain: str | None =
     peak_memory.start()
 
     split_to_df = load_splits(data_dir=data_dir)
-    if lodo_domain is not None:
-        assert lodo_domain in set(split_to_df["test"]["domain"]), lodo_domain
-        split_to_df = {
-            name: (df[df["domain"] == lodo_domain] if name == "test" else df[df["domain"] != lodo_domain]).reset_index(
-                drop=True
-            )
-            for name, df in split_to_df.items()
-        }
     condition_texts = load_condition_texts(data_dir / "conditions.csv")
     tokenizer, tokenized_splits = build_tokenized_splits(
         split_to_df={name: split_to_df[name][["text", "label"]] for name in ["train", "validation"]},
@@ -590,14 +461,6 @@ def train_run(config: dict, model_key: str, seed: int, lodo_domain: str | None =
     run_dir.mkdir(parents=True, exist_ok=True)
     save_predictions(predictions, run_dir / "predictions.csv.gz")
 
-    # Occlusion is a Dreaddit mechanism analysis (the SDCNL config also lists no occlusion models).
-    with_occlusion = dataset == "dreaddit" and model_key in encoder_config["occlusion_models"] and lodo_domain is None
-    if with_occlusion:
-        prepare_punkt(encoder_config["punkt"])
-        occlusion = sentence_occlusion(trainer, tokenizer, split_to_df["test"], max_length)
-        check_probabilities(occlusion[["prob_stress_full", "prob_stress_without"]].to_numpy(), "occlusion")
-        occlusion.to_csv(run_dir / "occlusion.csv", index=False)
-
     log_history = trainer.state.log_history
     best_metric = trainer.state.best_metric
     best_epoch = next(entry["epoch"] for entry in log_history if entry.get("eval_macro_f1") == best_metric)
@@ -623,7 +486,6 @@ def train_run(config: dict, model_key: str, seed: int, lodo_domain: str | None =
             "model": model_key,
             "model_name": model_name,
             "seed": seed,
-            "lodo_domain": lodo_domain,
             "commit": commit_hash(),
             "device": str(trainer.args.device),
             "batch_size": batch_size,
@@ -635,7 +497,6 @@ def train_run(config: dict, model_key: str, seed: int, lodo_domain: str | None =
             "pad_to_multiple_of": int(encoder_config["pad_to_multiple_of"]),
             "torch_empty_cache_steps": int(encoder_config["torch_empty_cache_steps"]),
             "conditions": conditions,
-            "occlusion": with_occlusion,
             "n_rows": {name: len(df) for name, df in split_to_df.items()},
             "clean_metrics": clean_metrics,
             # Final model = best checkpoint, tensor-for-tensor (LayerNorm fix); its validation macro-F1 = the logged best.
@@ -648,7 +509,7 @@ def train_run(config: dict, model_key: str, seed: int, lodo_domain: str | None =
             },
             "degenerate": final_validation_f1 < DEGENERATE_VALIDATION_MACRO_F1,
             "degenerate_threshold_validation_macro_f1": DEGENERATE_VALIDATION_MACRO_F1,
-            # MPS driver memory polled every 0.5 s over training, predictions and occlusion.
+            # MPS driver memory polled every 0.5 s over training and predictions.
             "peak_mps_driver_gb": peak_memory.peak_gb,
             "train_steps": trainer.state.global_step,
             "train_seconds_per_step": round(train_seconds / trainer.state.global_step, 3),
@@ -693,22 +554,7 @@ def train_all(config_path: str, models: list[str] | None = None, seeds: list[int
             train_guarded(config_path, runs_dir / model / f"seed_{seed}", model, int(seed))
 
 
-def train_lodo(config_path: str) -> None:
-    """
-    Leave-one-domain-out runs (config `lodo`): one per (held-out domain, seed), guarded like train_all.
-    """
-
-    config = load_config(config_path)
-    if "lodo" not in config:
-        raise SystemExit(f"{config_path} has no leave-one-domain-out section (lodo); it is a Dreaddit analysis")
-    lodo = config["lodo"]
-    root = Path(config["paths"]["runs_dir"]) / f"{config['data']['name']}_lodo"
-    for domain in lodo["domains"]:
-        for seed in lodo["seeds"]:
-            train_guarded(config_path, root / domain / lodo["model"] / f"seed_{seed}", lodo["model"], int(seed), domain)
-
-
-def train_guarded(config_path: str, run_dir: Path, model: str, seed: int, lodo_domain: str | None = None) -> None:
+def train_guarded(config_path: str, run_dir: Path, model: str, seed: int) -> None:
     """
     One encoder run in a child process. A run that prints a Metal command-buffer error is never complete: a
     run_meta.json written by the attempt is renamed to run_meta.failed.json and the loop stops.
@@ -731,7 +577,7 @@ def train_guarded(config_path: str, run_dir: Path, model: str, seed: int, lodo_d
         model,
         "--seed",
         str(seed),
-    ] + (["--lodo-domain", lodo_domain] if lodo_domain else [])
+    ]
     n_errors = run_guarded(command)
     print(f"[{timestamp()}] swap after: {swap_usage()}", flush=True)
     if n_errors:

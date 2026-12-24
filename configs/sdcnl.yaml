@@ -29,7 +29,6 @@ encoders:
   models:
     roberta: null
     mentalroberta: null
-  occlusion_models: []
   # 8 x 2 after Metal out-of-memory errors at 16 x 1 (longer texts).
   batch_overrides:
     roberta: null
@@ -60,6 +59,3 @@ evaluation:
   ensemble_methods: []
   group_types: []
   jitter_runs: []
-
-# SDCNL has no domains.
-lodo: null

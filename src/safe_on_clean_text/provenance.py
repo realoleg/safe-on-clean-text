@@ -17,7 +17,6 @@ TRACKED_LIBRARIES = [
     "scikit-learn",
     "numpy",
     "pandas",
-    "nltk",
 ]
 
 

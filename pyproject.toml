@@ -8,7 +8,6 @@ dependencies = [
     "accelerate>=1.13.0",
     "datasets",
     "mlx-lm>=0.31.3,<0.32",
-    "nltk>=3.10.3",
     "numpy",
     "openai>=3.24.0",
     "pandas",

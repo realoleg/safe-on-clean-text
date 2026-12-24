@@ -48,10 +48,8 @@ def train(args: argparse.Namespace) -> None:
         baselines.train(load_config(args.config))
     elif args.target == "encoders":
         encoders.train_all(args.config, args.models, args.seeds)
-    elif args.target == "lodo":
-        encoders.train_lodo(args.config)
-    else:  # one unguarded run, used as the child process of `encoders` and `lodo`
-        encoders.train_run(load_config(args.config), args.model, args.seed, args.lodo_domain)
+    else:  # one unguarded run, used as the child process of `encoders`
+        encoders.train_run(load_config(args.config), args.model, args.seed)
 
 
 def llm(args: argparse.Namespace) -> None:
@@ -90,11 +88,9 @@ def parser() -> argparse.ArgumentParser:
     )
     report_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
 
-    train_parser = commands.add_parser(
-        "train", help="Train the TF-IDF baselines, the encoders or the leave-one-domain-out encoders."
-    )
-    # encoder-run (one unguarded run, the child process of `encoders` and `lodo`) is left out of the listing.
-    targets = train_parser.add_subparsers(dest="target", required=True, metavar="{baselines,encoders,lodo}")
+    train_parser = commands.add_parser("train", help="Train the TF-IDF baselines or the encoders.")
+    # encoder-run (one unguarded run, the child process of `encoders`) is left out of the listing.
+    targets = train_parser.add_subparsers(dest="target", required=True, metavar="{baselines,encoders}")
     with_config(targets.add_parser("baselines", help="TF-IDF + LogReg (C on validation) and LinearSVC."))
     encoders_parser = targets.add_parser(
         "encoders", help="Encoder runs under the Metal guard; complete runs are skipped."
@@ -106,12 +102,10 @@ def parser() -> argparse.ArgumentParser:
         help="Encoder keys, e.g. distilbert roberta mentalroberta (default: all of encoders.models).",
     )
     encoders_parser.add_argument("--seeds", nargs="+", type=int, help="Seeds (default: encoders.seeds).")
-    with_config(targets.add_parser("lodo", help="Leave-one-domain-out encoder runs (config `lodo`)."))
     run_parser = targets.add_parser("encoder-run")
     with_config(run_parser)
     run_parser.add_argument("--model", required=True)
     run_parser.add_argument("--seed", type=int, required=True)
-    run_parser.add_argument("--lodo-domain")
 
     llm_parser = commands.add_parser(
         "llm", help="Zero-shot LLMs: answer from the cache or the model, export, preflight."

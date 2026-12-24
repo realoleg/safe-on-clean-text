@@ -39,9 +39,6 @@ data/processed/dreaddit/conditions.csv
 # Logs of detached long runs (nohup)
 logs/
 
-# NLTK punkt_tab for sentence occlusion (downloaded by the encoder runs; URL and SHA-256 in configs/dreaddit.yaml)
-data/nltk/
-
 # SDCNL: no license file, so the data is never committed; downloaded by `safe-on-clean-text prepare`
 data/raw/sdcnl_combined-set.csv
 data/processed/sdcnl/train.csv
