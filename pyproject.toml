@@ -1,7 +1,7 @@
 [project]
 name = "safe-on-clean-text"
 version = "0.1.0"
-description = "Safe on Clean Text: How Conformal Mental-Health Screening Fails Quietly. Code and experiments for the paper."
+description = "Split conformal text screening on whole and degraded texts (Dreaddit, SDCNL)."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [

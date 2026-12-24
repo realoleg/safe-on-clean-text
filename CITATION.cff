@@ -130,25 +130,3 @@ references:
         given-names: Vladimir
     year: 2012
     collection-title: "Proceedings of the Asian Conference on Machine Learning (ACML 2012), PMLR 25"
-  - type: conference-paper
-    title: "Distribution-free uncertainty quantification for classification under label shift"
-    authors:
-      - family-names: Podkopaev
-        given-names: Aleksandr
-      - family-names: Ramdas
-        given-names: Aaditya
-    year: 2021
-    collection-title: "Proceedings of the Thirty-Seventh Conference on Uncertainty in Artificial Intelligence (UAI 2021), PMLR 161"
-  - type: conference-paper
-    title: "On Calibration of Modern Neural Networks"
-    authors:
-      - family-names: Guo
-        given-names: Chuan
-      - family-names: Pleiss
-        given-names: Geoff
-      - family-names: Sun
-        given-names: Yu
-      - family-names: Weinberger
-        given-names: Kilian Q.
-    year: 2017
-    collection-title: "Proceedings of the 34th International Conference on Machine Learning (ICML 2017), PMLR 70"
