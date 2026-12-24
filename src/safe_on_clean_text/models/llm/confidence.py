@@ -23,7 +23,7 @@ def moderator_probabilities(verdict: dict[str, float], controversial: str = "uns
     return label_probabilities(p["unsafe"], p["safe"])
 
 
-def generation_settings(llm_config: dict, model_settings: dict, answer_prefix: str) -> dict[str, Any]:
+def generation_settings(llm_config: dict, model_settings: dict, answer_prefix: str, prompt_id: str) -> dict[str, Any]:
     """
     Generation settings that enter the cache key.
     """
@@ -39,4 +39,7 @@ def generation_settings(llm_config: dict, model_settings: dict, answer_prefix: s
     # Absent for models without their own request settings, whose stored keys do not have it.
     if "request" in model_settings:
         settings["request"] = model_settings["request"]
+    # Absent for prompts without "Can't tell", for the same reason.
+    if prompt_id in llm_config["unsure_prompts"]:
+        settings["unsure"] = llm_config["unsure_tokens"]
     return settings

@@ -30,3 +30,13 @@ def deep_merge(base: dict, override: dict) -> dict:
                 deep_merge(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
             )
     return out
+
+
+def all_conditions(config: dict) -> list[str]:
+    """
+    Every condition a stored run can have: `conditions`, then those that only `extra_texts` has.
+    """
+
+    return list(
+        dict.fromkeys([*config["conditions"], *(entry["condition"] for entry in config.get("extra_texts", []))])
+    )

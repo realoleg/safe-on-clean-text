@@ -7,10 +7,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from safe_on_clean_text.config import all_conditions
 from safe_on_clean_text.models.llm.cache import AnswerCache
+from safe_on_clean_text.models.llm.clients import build_model
 from safe_on_clean_text.models.llm.confidence import METHOD, moderator_probabilities
 from safe_on_clean_text.models.llm.prompts import answer_prefix, plan_prompts
-from safe_on_clean_text.models.llm.run import answer_examples, planned_examples
+from safe_on_clean_text.models.llm.run import answer_examples, plan_entries, planned_examples
 from safe_on_clean_text.models.predictions import check_probabilities, save_predictions
 from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
 from safe_on_clean_text.text import word_count
@@ -36,7 +38,7 @@ def prediction_frame(
     Rows in the shared schema (no text): id, split, condition, label, n_words, prob_not_stress, prob_stress and
     log-probability columns logit_not_stress = log P(no), logit_stress = log P(yes) (their difference is the log-odds;
     the LAC scores use it). An exact 0 gives -inf. Probabilities are recomputed from P(yes) and P(no), so both tails keep
-    full precision.
+    full precision. Prompts that offer "Can't tell" have its probability in prob_unsure, on the scale of exp(logit_*).
     """
 
     frame = pd.DataFrame(
@@ -55,6 +57,8 @@ def prediction_frame(
     with np.errstate(divide="ignore"):
         frame["logit_not_stress"] = np.log(p_no)
         frame["logit_stress"] = np.log(p_yes)
+    if "p_unsure" in rows[0]:
+        frame["prob_unsure"] = [row["p_unsure"] for row in rows]
     return frame
 
 
@@ -100,6 +104,33 @@ def answered_by(rows: list[dict[str, Any]]) -> dict[str, int]:
     )
 
 
+def repeat(config: dict, model_key: str) -> None:
+    """
+    Second answers of an API model for the sample of llm.repeat, from its own cache -> repeat_<model>.csv.gz in
+    llm.output_dir.
+    """
+
+    llm_config, plan = config["llm"], config["llm"]["repeat"]
+    settings = llm_config["model_settings"][model_key]
+    assert settings["client"] == "api", "local models give the same answer again"
+    data_dir = Path(config["data"]["processed_dir"])
+    pool = pd.concat([pd.read_csv(data_dir / f"{name}.csv") for name in config["data"]["pool_splits"]])
+    ids = set(pool["id"].sample(n=int(plan["examples"]), random_state=int(config["seed"])))
+    examples = [e for e in planned_examples(config, {**plan, "pool_only": True}) if e[0] in ids]
+    rows = answer_examples(
+        build_model(llm_config, model_key),
+        settings,
+        plan["prompt"],
+        examples,
+        llm_config,
+        AnswerCache(Path(plan["cache_dir"]) / model_key / f"{METHOD}.jsonl.gz"),
+        workers=int(llm_config["api_workers"]),
+    )
+    frame = prediction_frame(rows, examples, pool.set_index("id")["label"])
+    save_predictions(frame, Path(llm_config["output_dir"]) / f"repeat_{model_key}.csv.gz")
+    print(f"[{timestamp()}] {model_key}: {len(frame)} second answers", flush=True)
+
+
 def export(config: dict) -> None:
     """
     Cached LLM answers -> one run folder per (LLM, prompt) with predictions and run_meta.json (no model calls).
@@ -117,8 +148,8 @@ def export(config: dict) -> None:
     for key in llm_config["models"]:
         settings = llm_config["model_settings"][key]
         prefix = answer_prefix(llm_config, key)
-        for entry in llm_config["run_plan"]:
-            examples = planned_examples(config, data_dir, entry["conditions"])
+        for entry in plan_entries(llm_config, key):
+            examples = planned_examples(config, entry)
             cache = AnswerCache(cache_dir / key / f"{METHOD}.jsonl.gz")
             for prompt_id in plan_prompts(settings, entry):
                 rows = answer_examples(
@@ -131,7 +162,7 @@ def export(config: dict) -> None:
                     prefix=prefix,
                 )
                 for reading, reading_rows in readings(settings, rows).items():
-                    run_name = f"{key}_{METHOD}_{prompt_id}{reading}"
+                    run_name = f"{key}_{METHOD}_{prompt_id}{reading}{entry.get('run_suffix', '')}"
                     frame, counts = exclude_unparsed(prediction_frame(reading_rows, examples, labels), pool_splits)
                     check_probabilities(frame[["prob_not_stress", "prob_stress"]].to_numpy(), run_name)
                     margin = frame["logit_stress"].to_numpy() - frame["logit_not_stress"].to_numpy()
@@ -156,7 +187,7 @@ def export(config: dict) -> None:
                             "prompt": prompt_id,
                             "seed": prompt_id,
                             "answer_prefix": prefix,
-                            "conditions": sorted(set(frame["condition"]), key=config["conditions"].index),
+                            "conditions": sorted(set(frame["condition"]), key=all_conditions(config).index),
                             "n_rows": {split: int((frame["split"] == split).sum()) for split in splits},
                             **counts,
                             # Tie diagnostics (clean pool): share of distinct p(stress) values, exact 0 / 1.

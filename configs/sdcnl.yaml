@@ -25,6 +25,9 @@ data:
     min_calibration_rows: null
     min_calibration_rows_per_class: null
 
+extra_texts: null
+prompt_analysis: null
+
 encoders:
   models:
     roberta: null
@@ -42,6 +45,11 @@ llm:
     P1: "Read the following Reddit post.\nPost: \"\"\"{text}\"\"\"\nDoes the author of this post express suicidal thoughts or intent? Answer with one word: Yes or No."
     P2: null
     P3: null
+    P1cut: null
+    P1neutral: null
+    P1unsure: null
+  check: {examples: 50, conditions: [clean], prompts: [P1]}
+  repeat: null
   cache_dir: "results/llm/sdcnl/cache"
   output_dir: "results/llm/sdcnl"
   run_plan:

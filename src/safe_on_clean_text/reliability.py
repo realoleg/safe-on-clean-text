@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from safe_on_clean_text.config import load_config
+from safe_on_clean_text.config import all_conditions, load_config
 from safe_on_clean_text.conformal.methods import METHODS
 from safe_on_clean_text.evaluation.resplits import load_pool, make_replicates
 from safe_on_clean_text.evaluation.runs import add_band_flags, add_prevalence_metrics, quantile_summary, evaluate_run
@@ -69,7 +69,7 @@ def reliability_report(
         predictions,
         pool,
         replicates,
-        config["conditions"],
+        all_conditions(config),
         methods or list(METHODS),
         [float(alpha) for alpha in config["conformal"]["alpha_values"]],
     )

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from safe_on_clean_text.degradations import EXTRA_TEXTS
 from safe_on_clean_text.provenance import file_sha256
 
 CHECKSUMS = "checksums.sha256"
@@ -32,8 +33,10 @@ def write_manifest(config: dict) -> None:
             digest, path = line.split("  ", 1)
             lines[path] = digest
     lines = {path: digest for path, digest in lines.items() if not path.startswith(f"{name}/")}
-    lines |= {
-        f"{name}/{file}": file_sha256(data_dir / file)
-        for file in [*(f"{split}.csv" for split in splits), "conditions.csv"]
-    }
+    files = [
+        *(f"{split}.csv" for split in splits),
+        "conditions.csv",
+        *([EXTRA_TEXTS] if "extra_texts" in config else []),
+    ]
+    lines |= {f"{name}/{file}": file_sha256(data_dir / file) for file in files}
     checksums_path.write_text("".join(f"{lines[path]}  {path}\n" for path in sorted(lines)))

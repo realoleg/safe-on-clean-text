@@ -8,7 +8,7 @@ import pandas as pd
 
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.data.splits import load_split
-from safe_on_clean_text.degradations import load_condition_texts, select_condition_texts
+from safe_on_clean_text.degradations import load_llm_texts, select_condition_texts
 from safe_on_clean_text.models.llm.cache import AnswerCache
 from safe_on_clean_text.models.llm.clients import api_cost, build_model
 from safe_on_clean_text.models.llm.confidence import METHOD
@@ -17,11 +17,10 @@ from safe_on_clean_text.models.llm.run import (
     answer_examples,
     check_models,
     local_models,
+    plan_entries,
     planned_examples,
     run_as_worker,
 )
-
-CHECK_PROMPT = "P1"
 
 
 def check_examples(config: dict) -> tuple[list[tuple[Any, str, str, str]], dict[int, int]]:
@@ -38,8 +37,7 @@ def check_examples(config: dict) -> tuple[list[tuple[Any, str, str, str]], dict[
     for condition in check["conditions"]:
         texts = sample["text"]
         if condition != "clean":
-            condition_texts = load_condition_texts(data_dir / "conditions.csv")
-            texts = select_condition_texts(condition_texts, check["split"], condition, sample["id"])
+            texts = select_condition_texts(load_llm_texts(config), check["split"], condition, sample["id"])
         examples += [(int(i), check["split"], condition, str(text)) for i, text in zip(sample["id"], texts)]
     return examples, dict(zip(sample["id"].astype(int), sample["label"].astype(int)))
 
@@ -59,6 +57,13 @@ def summary_rows(name: str, rows: list[dict[str, Any]], labels: dict[int, int]) 
         (scope, "mean_mass", round(float(frame["mass"].mean()), 4)),
         (scope, "min_mass", round(float(frame["mass"].min()), 4)),
     ]
+    if "p_unsure" in frame:
+        covered = frame["mass"] + frame["p_unsure"]
+        out += [
+            (scope, "mean_p_unsure", round(float(frame["p_unsure"].mean()), 4)),
+            (scope, "mean_mass_with_unsure", round(float(covered.mean()), 4)),
+            (scope, "min_mass_with_unsure", round(float(covered.min()), 4)),
+        ]
     if "in_form" in frame:
         out.append((scope, "examples_in_form", int(frame["in_form"].sum())))
     if "n_top_tokens" in frame:
@@ -139,53 +144,47 @@ def preflight(config: dict, models: list[str]) -> None:
     threshold = float(llm_config["mass_threshold"])
 
     examples, labels = check_examples(config)
-    volume = sum(
-        len(entry["prompts"]) * len(planned_examples(config, data_dir, entry["conditions"]))
-        for entry in llm_config["run_plan"]
-    )
-
-    report: list[tuple[str, str, str, Any]] = [("volume", "plan", f"{METHOD}_examples", volume)]
+    report: list[tuple[str, str, str, Any]] = []
     answers: dict[str, list[dict[str, Any]]] = {}
     for name in models:
         settings = llm_config["model_settings"][name]
         model = build_model(llm_config, name)
         cache = AnswerCache(cache_dir / name / f"{METHOD}.jsonl.gz")
-        prompt_id = plan_prompts(settings, {"prompts": [CHECK_PROMPT]})[0]
-        rows = answer_examples(
-            model, settings, prompt_id, examples, llm_config, cache, prefix=answer_prefix(llm_config, name)
+        volume = sum(
+            len(plan_prompts(settings, entry)) * len(planned_examples(config, entry))
+            for entry in plan_entries(llm_config, name)
         )
-        report += [("check", scope, key, value) for scope, key, value in summary_rows(name, rows, labels)]
+        report.append(("volume", name, f"{METHOD}_examples", volume))
+        model_rows = []
+        for prompt_id in plan_prompts(settings, llm_config["check"]):
+            prefixes = [answer_prefix(llm_config, name)]
+            if settings["client"] == "local":
+                prefixes.append(llm_config["answer_prefix"])  # tried only if the first one is not enough
+            for prefix in prefixes:
+                rows = answer_examples(model, settings, prompt_id, examples, llm_config, cache, prefix=prefix)
+                report += [
+                    ("check", scope, key, value)
+                    for scope, key, value in summary_rows(f"{name}/{prompt_id}", rows, labels)
+                ]
+                mass = float(np.mean([row["mass"] + row.get("p_unsure", 0.0) for row in rows]))
+                if mass >= threshold:
+                    break
+            report.append(("decision", f"{name}/{prompt_id}", "s_tok_answer_prefix", rows[0]["answer_prefix"]))
+            report.append(("decision", f"{name}/{prompt_id}", "s_tok_mass_ok", mass >= threshold))
+            answers[f"{name} {prompt_id}"] = rows
+            model_rows += rows
 
-        mass = float(np.mean([row["mass"] for row in rows]))
-        if settings["client"] == "local":
-            if mass < threshold:
-                rows = answer_examples(
-                    model,
-                    settings,
-                    prompt_id,
-                    examples,
-                    llm_config,
-                    cache,
-                    prefix=llm_config["answer_prefix"],
-                )
-                report += [("check", s, k, v) for s, k, v in summary_rows(name, rows, labels)]
-                mass = float(np.mean([row["mass"] for row in rows]))
-            report.append(("decision", name, "s_tok_answer_prefix", rows[0]["answer_prefix"]))
-        report.append(("decision", name, "s_tok_mass_ok", mass >= threshold))
-
-        seconds = float(np.mean([row["seconds"] for row in rows]))
+        seconds = float(np.mean([row["seconds"] for row in model_rows]))
         report.append(
             ("estimate", f"{name}/{METHOD}", "full_volume_hours_sequential", round(volume * seconds / 3600, 2))
         )
         if settings["client"] == "api":
-            tokens_in = sum(row["n_prompt_tokens"] for row in rows)
-            tokens_out = sum(row["n_completion_tokens"] for row in rows)
+            tokens_in = sum(row["n_prompt_tokens"] for row in model_rows)
+            tokens_out = sum(row["n_completion_tokens"] for row in model_rows)
             cost = api_cost(settings, tokens_in, tokens_out)
             report.append(("cost", f"{name}/{METHOD}", "check_usd", round(cost, 5)))
-            report.append(("cost", f"{name}/{METHOD}", "full_volume_usd", round(cost / len(rows) * volume, 2)))
-
+            report.append(("cost", f"{name}/{METHOD}", "full_volume_usd", round(cost / len(model_rows) * volume, 2)))
         report.append(("calls", name, "model_calls_this_run", model.calls))
-        answers[name] = rows
 
     table = pd.DataFrame(report, columns=["section", "scope", "key", "value"])
     output_dir.mkdir(parents=True, exist_ok=True)

@@ -43,6 +43,12 @@ conditions: [
   "typo_05", "typo_10",
 ]
 
+# Texts outside conditions.csv, whose bytes must not change; kept in conditions_extra.csv. For the LLMs only.
+extra_texts:
+  - {split: calibration, condition: chars_160}
+  - {split: test, condition: chars_160}
+  - {split: validation, condition: head_25}   # for llm.check
+
 encoders:
   # Revisions the stored runs used.
   models:
@@ -80,7 +86,7 @@ evaluation:
   workers: 4
 
 llm:
-  models: [gpt, qwen, gemma]
+  models: [gpt, qwen, gemma, deepseek]
   model_settings:
     # client: local = mlx-lm, 4-bit weights; api = OpenAI-compatible chat completions.
     qwen:
@@ -127,20 +133,46 @@ llm:
     P1: "Read the following Reddit post excerpt.\nPost: \"\"\"{text}\"\"\"\nIs the author of this post expressing stress? Answer with one word: Yes or No."
     P2: "Here is a text from a Reddit community:\n{text}\nDoes the writer seem to be under stress (feeling pressure, worry, or strain in their situation)? Reply with one word: Yes or No."
     P3: "Text: {text}\nQuestion: Is the author of this text stressed? Answer Yes or No."
+    P1cut: "Read the following Reddit post excerpt.\nPost: \"\"\"{text}\"\"\"\nNote: this post may have been cut off.\nIs the author of this post expressing stress? Answer with one word: Yes or No."
+    P1neutral: "Read the following Reddit post excerpt.\nPost: \"\"\"{text}\"\"\"\nNote: this post was written on the web.\nIs the author of this post expressing stress? Answer with one word: Yes or No."
+    P1unsure: "Read the following Reddit post excerpt.\nPost: \"\"\"{text}\"\"\"\nIs the author of this post expressing stress? Answer with one of: Yes, No, Can't tell."
   # First-token probabilities summed over these variants.
   yes_tokens: ["Yes", "yes", " Yes", " yes"]
   no_tokens: ["No", "no", " No", " no"]
+  # Prompts that offer "Can't tell"; its probability is stored next to the score, which stays Yes against No. First token:
+  # "Can't" (GPT-4.1 mini) or "Can" (the others).
+  unsure_prompts: [P1unsure]
+  unsure_tokens: ["Can't", "can't", " Can't", " can't", "Can", "can", " Can", " can", "Cannot", "cannot"]
   # Prefix for local models whose answer mass is below mass_threshold in the preflight check (none needed it).
   answer_prefix: "Answer:"
   answer_prefix_models: []
   mass_threshold: 0.9
   # Preflight: a sample of this split.
-  check: {split: validation, examples: 50, conditions: [clean]}
+  check: {split: validation, examples: 20, conditions: [clean, head_25], prompts: [P1, P1cut, P1neutral, P1unsure]}
   top_logprobs: 20
-  # Calibration + test in these conditions, plus clean validation.
+  # Calibration + test in these conditions, plus clean validation unless pool_only. models: default all; run_suffix: end
+  # of the run folder's name.
   run_plan:
-    - {prompts: [P1], conditions: all}
-    - {prompts: [P2, P3], conditions: [clean, head_25, tail_25, del_30]}
+    - {prompts: [P1], conditions: all, models: [gpt, qwen, gemma]}
+    - {prompts: [P2, P3], conditions: [clean, head_25, tail_25, del_30], models: [gpt, qwen, gemma]}
+    - {prompts: [P1], conditions: [clean, chars_160], models: [gpt, qwen, gemma], pool_only: true, run_suffix: _chars160}
+    - prompts: [P1]
+      conditions: [clean, head_75, head_50, head_25, tail_25, chars_160]
+      models: [deepseek]
+      pool_only: true
+    - {prompts: [P1cut, P1neutral, P1unsure], conditions: [clean, head_25], pool_only: true}
+  # Second answers for a random sample of pool posts, in their own cache.
+  repeat: {examples: 100, prompt: P1, conditions: [clean, head_25], cache_dir: "results/llm/dreaddit/cache_repeat"}
   # Keyed by a hash of the request; no prompt or post text.
   cache_dir: "results/llm/dreaddit/cache"
   output_dir: "results/llm/dreaddit"
+
+# `prompts`: the warning against the neutral line, and "Can't tell" as an answer and as a reason to put a post in the queue.
+prompt_analysis:
+  models: [qwen, gemma, gpt, deepseek]
+  repeated_models: [gpt, deepseek]
+  condition: head_25
+  plain: P1
+  warning: P1cut
+  neutral: P1neutral
+  unsure: P1unsure

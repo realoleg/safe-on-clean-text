@@ -10,6 +10,7 @@ import pandas as pd
 from scipy.stats import rankdata
 from sklearn.metrics import roc_auc_score
 
+from safe_on_clean_text.config import all_conditions
 from safe_on_clean_text.conformal.scores import RISK_CLASS
 from safe_on_clean_text.evaluation.aggregation import aggregate
 from safe_on_clean_text.evaluation.resplits import available_conditions, load_pool, make_replicates, pool_frames
@@ -217,7 +218,7 @@ def answers_table(
         runs_dir=Path(config["paths"]["runs_dir"]) / config["data"]["name"],
         pool=pool,
         replicates=replicates,
-        conditions=config["conditions"],
+        conditions=all_conditions(config),
         alphas=[float(alpha) for alpha in config["conformal"]["alpha_values"]],
         risk_share=float(evaluation["queue_risk_share"]),
         subgroup=subgroup,

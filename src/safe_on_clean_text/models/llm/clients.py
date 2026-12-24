@@ -62,12 +62,18 @@ class LocalModel:
         top = int(probs.argmax())
         return {"top_token_id": top, "answer_token": self.tokenizer.decode([top]), "in_form": top in label_ids}
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
+    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str, unsure: list[str]) -> dict[str, Any]:
+        """
+        unsure: variants of "Can't tell" if the prompt offers it; their probability is stored as p_unsure.
+        """
+
         ids = self.prompt_ids(messages, answer_prefix)
         probs = self._next_token_probabilities(ids)
+        unsure_ids = self._single_token_ids(unsure)
         return {
             **label_probabilities(float(probs[self.label_ids["yes"]].sum()), float(probs[self.label_ids["no"]].sum())),
-            **self._top_token(probs, self.label_ids["yes"] + self.label_ids["no"]),
+            **({"p_unsure": float(probs[unsure_ids].sum())} if unsure else {}),
+            **self._top_token(probs, self.label_ids["yes"] + self.label_ids["no"] + unsure_ids),
             "n_prompt_tokens": len(ids),
         }
 
@@ -92,7 +98,7 @@ class Moderator(LocalModel):
         assert text.strip() in prompt, "the chat template dropped the message"
         return prompt
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
+    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str, unsure: list[str]) -> dict[str, Any]:
         ids = self.prompt_ids(messages, answer_prefix)
         probs = self._next_token_probabilities(ids)
         verdict = {name: float(probs[token]) for name, token in self.label_ids.items()}
@@ -200,7 +206,11 @@ class APIModel:
                 f"expected {self.settings['response_model']} with none"
             )
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
+    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str, unsure: list[str]) -> dict[str, Any]:
+        """
+        unsure: as in LocalModel; p_unsure sums the variants in the top list, 0 if none is there.
+        """
+
         assert answer_prefix == "", "The OpenAI API cannot prefill the assistant turn."
         response = self._create(
             messages,
@@ -225,10 +235,11 @@ class APIModel:
             # The mass check uses the observed variants only.
             "mass": out["p_yes_observed"] + out["p_no_observed"],
             **out,
+            **({"p_unsure": sum(math.exp(logprob[v]) for v in unsure if v in logprob)} if unsure else {}),
             "logprob_floor": floor,
             "n_top_tokens": len(top),
             "answer_token": answer,
-            "in_form": answer in self.llm_config["yes_tokens"] + self.llm_config["no_tokens"],
+            "in_form": answer in self.llm_config["yes_tokens"] + self.llm_config["no_tokens"] + unsure,
             **usage(response),
         }
 

@@ -13,6 +13,9 @@ from safe_on_clean_text.text import word_count
 # Families with a random stream; levels of one family share the stream, so they are nested.
 RANDOM_FAMILIES = ["del", "typo"]
 
+# Texts of `extra_texts`, next to conditions.csv.
+EXTRA_TEXTS = "conditions_extra.csv"
+
 QWERTY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
 
 # Upper bounds (in words) of the length buckets after degradation: <=25, 26-50, 51-80, >80.
@@ -199,6 +202,16 @@ def load_condition_texts(path: str | Path) -> pd.DataFrame:
         raise FileNotFoundError(f"Condition texts not found: {path}. Run `safe-on-clean-text prepare` first.")
 
     return pd.read_csv(path, keep_default_na=False, dtype={"text": str, "split": str, "condition": str})
+
+
+def load_llm_texts(config: dict) -> pd.DataFrame:
+    """
+    The condition texts of a dataset with its extra_texts, if it has any.
+    """
+
+    data_dir = Path(config["data"]["processed_dir"])
+    files = ["conditions.csv", *([EXTRA_TEXTS] if "extra_texts" in config else [])]
+    return pd.concat([load_condition_texts(data_dir / file) for file in files], ignore_index=True)
 
 
 def select_condition_texts(

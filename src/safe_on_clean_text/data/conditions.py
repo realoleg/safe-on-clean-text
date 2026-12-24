@@ -7,6 +7,7 @@ from typing import Any
 import pandas as pd
 
 from safe_on_clean_text.degradations import (
+    EXTRA_TEXTS,
     LENGTH_BUCKET_LABELS,
     QWERTY_NEIGHBORS,
     RANDOM_FAMILIES,
@@ -203,3 +204,25 @@ def build_conditions(config: dict) -> None:
     failed = [(split_name, key) for split_name, key, value in check_rows if isinstance(value, bool) and not value]
     if failed:
         raise RuntimeError(f"Condition checks failed: {failed}")
+
+
+def build_extra_texts(config: dict) -> None:
+    """
+    Texts of `extra_texts` -> conditions_extra.csv in data.processed_dir. conditions.csv is not touched.
+    """
+
+    data_dir = Path(config["data"]["processed_dir"])
+    texts = pd.concat(
+        [
+            build_condition_texts(
+                {entry["split"]: pd.read_csv(data_dir / f"{entry['split']}.csv")},
+                [entry["condition"]],
+                int(config["seed"]),
+            )
+            for entry in config["extra_texts"]
+        ],
+        ignore_index=True,
+    )
+    texts.to_csv(data_dir / EXTRA_TEXTS, index=False)
+    if load_condition_texts(data_dir / EXTRA_TEXTS)["text"].tolist() != texts["text"].tolist():
+        raise RuntimeError(f"{EXTRA_TEXTS} does not read back as written")

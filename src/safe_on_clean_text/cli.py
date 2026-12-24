@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 def prepare(config_paths: list[str]) -> None:
     from safe_on_clean_text.data import dreaddit, sdcnl, toxicchat
-    from safe_on_clean_text.data.conditions import build_conditions
+    from safe_on_clean_text.data.conditions import build_conditions, build_extra_texts
     from safe_on_clean_text.data.manifest import write_manifest
 
     # Each dataset has its own source and split procedure.
@@ -30,6 +30,8 @@ def prepare(config_paths: list[str]) -> None:
         config = load_config(path)
         datasets[config["data"]["name"]].prepare(config)
         build_conditions(config)
+        if "extra_texts" in config:
+            build_extra_texts(config)
         write_manifest(config)
 
 
@@ -74,6 +76,17 @@ def answers(args: argparse.Namespace) -> None:
     logger.info("%d rows for %d models in %s", len(table), len(models), output_dir)
 
 
+def prompts(args: argparse.Namespace) -> None:
+    from safe_on_clean_text.evaluation.prompts import prompt_tables
+
+    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s")
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for name, table in prompt_tables(load_config(args.config), args.n_replicates).items():
+        table.to_csv(output_dir / f"{name}.csv", index=False)
+        logger.info("%d rows in %s", len(table), output_dir / f"{name}.csv")
+
+
 def train(args: argparse.Namespace) -> None:
     from safe_on_clean_text.models import baselines, encoders
 
@@ -92,6 +105,8 @@ def llm(args: argparse.Namespace) -> None:
         run.run_model(args.config, args.model, args.worker)
     elif args.action == "export":
         export.export(load_config(args.config))
+    elif args.action == "repeat":
+        export.repeat(load_config(args.config), args.model)
     else:
         preflight.run_preflight(args.config, args.models, args.worker)
 
@@ -129,6 +144,13 @@ def parser() -> argparse.ArgumentParser:
     answers_parser.add_argument("--group-column", help="Column resplits keep together (default from the config).")
     answers_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
 
+    prompts_parser = commands.add_parser(
+        "prompts", help='The warning, "Can\'t tell" and repeated answers of the stored LLM runs.'
+    )
+    with_config(prompts_parser)
+    prompts_parser.add_argument("--output-dir", required=True, help="Folder for the tables.")
+    prompts_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
+
     train_parser = commands.add_parser("train", help="Train the TF-IDF baseline or the encoders.")
     # encoder-run (one unguarded run, the child process of `encoders`) is left out of the listing.
     targets = train_parser.add_subparsers(dest="target", required=True, metavar="{baselines,encoders}")
@@ -157,6 +179,9 @@ def parser() -> argparse.ArgumentParser:
     llm_run.add_argument("--model", required=True, help="LLM to run (one of the config's llm.models).")
     llm_run.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     with_config(actions.add_parser("export", help="Cached answers -> run folders (no model calls)."))
+    llm_repeat = actions.add_parser("repeat", help="Second answers of an API model for a sample of the pool.")
+    with_config(llm_repeat)
+    llm_repeat.add_argument("--model", required=True)
     llm_preflight = actions.add_parser("preflight", help="Answer mass check on validation examples.")
     with_config(llm_preflight)
     llm_preflight.add_argument("--models", nargs="+", help="LLMs to check (default: the config's llm.models).")
@@ -173,6 +198,8 @@ def main(argv: list[str] | None = None) -> None:
         report(args)
     elif args.command == "answers":
         answers(args)
+    elif args.command == "prompts":
+        prompts(args)
     elif args.command == "train":
         train(args)
     else:

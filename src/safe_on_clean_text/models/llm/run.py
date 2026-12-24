@@ -9,7 +9,7 @@ from typing import Any
 import pandas as pd
 
 from safe_on_clean_text.config import load_config
-from safe_on_clean_text.degradations import load_condition_texts, select_condition_texts
+from safe_on_clean_text.degradations import load_llm_texts, select_condition_texts
 from safe_on_clean_text.models.llm.cache import AnswerCache, cache_key, drop_rows_written_since
 from safe_on_clean_text.models.llm.clients import APIModel, LocalModel, api_cost, build_model
 from safe_on_clean_text.models.llm.confidence import METHOD, generation_settings
@@ -22,18 +22,28 @@ CHUNK = 500
 METAL_ERROR_MARGIN_SECONDS = 120
 
 
-def planned_examples(config: dict, data_dir: Path, conditions: list[str] | str) -> list[tuple[Any, str, str, str]]:
+def plan_entries(llm_config: dict, model_key: str) -> list[dict[str, Any]]:
     """
-    Clean validation (if the dataset has one), then the pool splits in each listed condition (texts from the saved
-    conditions file).
+    Run-plan entries of one model.
     """
 
+    return [entry for entry in llm_config["run_plan"] if model_key in entry.get("models", [model_key])]
+
+
+def planned_examples(config: dict, entry: dict[str, Any]) -> list[tuple[Any, str, str, str]]:
+    """
+    Examples of one run-plan entry: clean validation (if the dataset has one and the entry is not pool_only), then the
+    pool splits in each condition (texts from the saved condition files).
+    """
+
+    data_dir = Path(config["data"]["processed_dir"])
+    conditions = config["conditions"] if entry["conditions"] == "all" else entry["conditions"]
     examples = []
-    if "validation" in config["data"]["splits"]:
+    if "validation" in config["data"]["splits"] and not entry.get("pool_only"):
         validation = pd.read_csv(data_dir / "validation.csv")
         examples = [(int(i), "validation", "clean", str(t)) for i, t in zip(validation["id"], validation["text"])]
-    condition_texts = load_condition_texts(data_dir / "conditions.csv")
-    for condition in config["conditions"] if conditions == "all" else conditions:
+    condition_texts = load_llm_texts(config)
+    for condition in conditions:
         for split_name in config["data"]["pool_splits"]:
             ids = pd.read_csv(data_dir / f"{split_name}.csv")["id"]
             texts = select_condition_texts(condition_texts, split_name, condition, ids)
@@ -70,15 +80,14 @@ def summarize_answers(rows: list[dict[str, Any]], prompt_id: str) -> pd.DataFram
 
 def answer_run_plan(config: dict, model_key: str) -> None:
     llm_config = config["llm"]
-    data_dir = Path(config["data"]["processed_dir"])
     cache_dir = Path(llm_config["cache_dir"]) / model_key
     settings = llm_config["model_settings"][model_key]
     model = build_model(llm_config, model_key)
     workers = int(llm_config["api_workers"]) if settings["client"] == "api" else 1
 
     summaries = []
-    for entry in llm_config["run_plan"]:
-        examples = planned_examples(config, data_dir, entry["conditions"])
+    for entry in plan_entries(llm_config, model_key):
+        examples = planned_examples(config, entry)
         cache = AnswerCache(cache_dir / f"{METHOD}.jsonl.gz")
         for prompt_id in plan_prompts(settings, entry):
             rows: list[dict[str, Any]] = []
@@ -172,7 +181,7 @@ def answer_examples(
     workers > 1 answers in parallel threads (API models only).
     """
 
-    key_settings = generation_settings(llm_config, settings, prefix)
+    key_settings = generation_settings(llm_config, settings, prefix, prompt_id)
 
     def answer(example: tuple[Any, str, str, str]) -> dict[str, Any]:
         example_id, split_name, condition, text = example
@@ -181,7 +190,7 @@ def answer_examples(
         row = cache.get(key)
         if row is None:
             start = time.perf_counter()
-            result = model.s_tok(messages, prefix)
+            result = model.s_tok(messages, prefix, key_settings.get("unsure", []))
             row = {
                 "key": key,
                 "id": example_id,

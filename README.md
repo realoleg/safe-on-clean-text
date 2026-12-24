@@ -36,6 +36,14 @@ thresholds from whole texts (M1) and from texts cut the same way (M3). For Toxic
 uv run safe-on-clean-text answers --config configs/toxicchat.yaml --output-dir my_answers
 ```
 
+`prompts` compares the LLM prompts on Dreaddit (`P1cut`, `P1neutral` and `P1unsure` in `configs/dreaddit.yaml`): a warning
+that the post may be cut off against a neutral line of the same kind, and the answer "Can't tell", also as a reason to put
+a post in the queue. It also compares the first and second answers of the API models to the same 100 posts.
+
+```shell
+uv run safe-on-clean-text prompts --output-dir my_prompts
+```
+
 A predictions file needs one row per (id, split, condition) for all calibration and test ids, with the columns `id`,
 `split`, `condition`, `label` (1 = risk class), `n_words`, `prob_stress`, `logit_stress` and `logit_not_stress`. In
 every dataset "stress" in a column name means the risk class.
@@ -49,7 +57,7 @@ every dataset "stress" in a column name means the risk class.
 | M3 | one threshold per class, calibrated on texts degraded in the same way as the test texts |
 
 All methods run at α = 0.10, 0.05 and 0.20. The conditions are whole texts (`clean`), the first or last 75, 50 or 25% of the
-words (`head_*`, `tail_*`), word deletion (`del_*`), typos (`typo_*`) and the first 160 characters (`chars_160`, ToxicChat only).
+words (`head_*`, `tail_*`), word deletion (`del_*`), typos (`typo_*`) and the first 160 characters (`chars_160`, LLMs and moderators only).
 
 c₀ and c₁ are the coverages of the non-risk and the risk class. The set {risk} flags a text, {not risk} dismisses it, and
 a full or empty set refers it to a human. Workload counts every text that is not dismissed, so it includes empty sets.
@@ -62,9 +70,11 @@ Not needed for the steps above. Encoders and local LLMs need Apple silicon.
 | --- | --- |
 | `uv run safe-on-clean-text train baselines` | seconds |
 | `uv run safe-on-clean-text train encoders` | 2.5 h (SDCNL: 0.5 h) |
-| `uv run safe-on-clean-text llm run --model qwen` | 6 h (SDCNL: 2.5 h) |
-| `uv run safe-on-clean-text llm run --model gemma` | 7.5 h |
-| `uv run safe-on-clean-text llm run --model gpt` | 1.5 h, about $1.50 |
+| `uv run safe-on-clean-text llm run --model qwen` | 8 h (SDCNL: 2.5 h) |
+| `uv run safe-on-clean-text llm run --model gemma` | 10 h |
+| `uv run safe-on-clean-text llm run --model gpt` | 2 h, about $2 |
+| `uv run safe-on-clean-text llm run --model deepseek` | 1 h, about $1.50 |
+| `uv run safe-on-clean-text llm repeat --model gpt` (or `deepseek`) | 1 min, second answers for 100 posts |
 | `uv run safe-on-clean-text llm export` | seconds, turns cached answers into predictions |
 
 All of them use Dreaddit by default and take `--config configs/sdcnl.yaml`; the `llm` commands also take
@@ -72,6 +82,9 @@ All of them use Dreaddit by default and take `--config configs/sdcnl.yaml`; the 
 `qwen3guard`. Complete encoder runs are skipped and cached
 LLM answers are not requested again, so nothing is trained or called for the runs stored here. `train baselines` and
 `llm export` write over the stored files. Encoder training on Apple GPUs is not bit-identical between runs.
+
+For Qwen, Gemma and GPT-4.1 mini the Dreaddit answers to `chars_160` are in run folders of their own, `*_P1_chars160`, next
+to the same whole posts. `P1unsure` runs have a column `prob_unsure`, the probability of "Can't tell".
 
 `llm preflight` checks on a few texts outside the pool that a model answers in the expected form. GPT needs
 `OPENAI_API_KEY`, DeepSeek `DEEPSEEK_API_KEY`, and the gated MentalRoBERTa and Llama Guard `HF_TOKEN`. Put them in
@@ -89,7 +102,8 @@ LLM answers are not requested again, so nothing is trained or called for the run
 | `results/runs/<dataset>/<model>/seed_<seed>/` | predictions and `run_meta.json` of every run |
 | `results/<dataset>/answers.csv` | the answers table of all stored runs |
 | `results/toxicchat/` | also the decision; `old_splits/` holds the first decision and its table, `old_groups/` the same with the first grouping rule (see the note in `docs/decision_rule.md`) |
-| `results/llm/<dataset>/cache/` | LLM answers, stored under a hash of the request |
+| `results/dreaddit/` | also the tables of `prompts` |
+| `results/llm/<dataset>/cache/` | LLM answers, stored under a hash of the request; `cache_repeat/` holds the second answers |
 
 No committed file contains post text. The `run_meta.json` files are records of the original runs, so they can name
 settings and commits that no longer exist.
