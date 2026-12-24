@@ -220,7 +220,7 @@ class APIModel:
         )
         top = response.choices[0].logprobs.content[0].top_logprobs
         logprob = {entry.token: entry.logprob for entry in top}
-        # A variant absent from the top list gets the smallest returned logprob (an upper bound; pre-run correction).
+        # A variant absent from the top list gets the smallest returned logprob (an upper bound).
         floor = min(logprob.values())
         out: dict[str, Any] = {}
         for name in ["yes", "no"]:

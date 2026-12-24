@@ -45,7 +45,7 @@ LEGACY_LAYER_NORM_NAMES = {".LayerNorm.gamma": ".LayerNorm.weight", ".LayerNorm.
 
 def label_mappings() -> tuple[dict[str, int], dict[int, str]]:
     """
-    Dreaddit is a binary stress classification task.
+    Label 1 is the risk class in every dataset.
     """
 
     label2id = {

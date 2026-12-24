@@ -15,7 +15,6 @@ METAL_ERROR = b"kIOGPUCommandBufferCallbackError"
 def run_folder_complete(run_dir: Path) -> bool:
     """
     A run is complete when its run_meta.json (written last) has the best-checkpoint check.
-    Runs from before the LayerNorm fix lack it and are trained again.
     """
 
     meta_path = run_dir / "run_meta.json"
