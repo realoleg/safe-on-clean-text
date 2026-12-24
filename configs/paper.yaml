@@ -1,0 +1,152 @@
+# `paper`: every number, table and figure of the paper, from stored predictions, the human labels and the manifests.
+datasets:
+  dreaddit: "configs/dreaddit.yaml"
+  toxicchat: "configs/toxicchat.yaml"
+  sdcnl: "configs/sdcnl.yaml"
+output_dir: "results/paper"
+human_labels: "data/annotations/dreaddit_visibility.csv"
+# The decision with the first splits, whose code is gone.
+old_decision: "results/toxicchat/old_splits/decision.json"
+
+alpha: 0.1
+cut: head_25
+# Levels 80, 90, 95, 97 and 99%.
+threshold_alphas: [0.2, 0.1, 0.05, 0.03, 0.01]
+bootstrap_draws: 1000   # agreement of the raters
+workers: 4
+
+llms: [qwen, gemma, gpt, deepseek]
+trained: [tfidf_logreg, distilbert, roberta, mentalroberta]
+moderators: [llamaguard, qwen3guard, qwen3guard_loose]
+
+# Names a reader sees, the same in every table and figure.
+names:
+  dreaddit: "Dreaddit"
+  toxicchat: "ToxicChat"
+  sdcnl: "SDCNL"
+  qwen: "Qwen3-4B"
+  gemma: "Gemma 4 E4B"
+  gpt: "GPT-4.1 mini"
+  deepseek: "DeepSeek V4 Pro"
+  tfidf_logreg: "TF-IDF"
+  distilbert: "DistilBERT"
+  roberta: "RoBERTa"
+  mentalroberta: "MentalRoBERTa"
+  llamaguard: "Llama Guard 3 1B"
+  qwen3guard: "Qwen3Guard 0.6B"
+  qwen3guard_loose: "Qwen3Guard 0.6B, controversial as safe"
+  P1: "main prompt"
+  P2: "second wording"
+  P3: "third wording"
+  P1cut: "warning that the post may be cut off"
+  P1neutral: "neutral line"
+  P1unsure: "can't tell offered"
+  template: "own template"
+  clean: "whole text"
+  head_75: "first 75%"
+  head_50: "first 50%"
+  head_25: "first 25%"
+  tail_75: "last 75%"
+  tail_50: "last 50%"
+  tail_25: "last 25%"
+  chars_160: "first 160 characters"
+  del_15: "15% of words deleted"
+  del_30: "30% of words deleted"
+  typo_05: "typos in 5% of letters"
+  typo_10: "typos in 10% of letters"
+  fragments: "fragments"
+  risk: "risk"
+  safe: "other"
+  all: "all"
+  risk_jailbreak: "risk, jailbreak"
+  risk_no_jailbreak: "risk, no jailbreak"
+  only_risk: "only risk"
+  only_safe: "only safe"
+  both: "both labels"
+  empty: "empty"
+  sensitivity: "sensitivity"
+  queue_per_1000: "queue per 1,000"
+  queue_ratio: "queue as a multiple of the whole-text queue"
+  auroc: "AUROC"
+  yes: "yes"
+  no: "no"
+  cant_tell: "can't tell"
+  split: "no majority"
+  own_cant_tell: "model's own can't tell"
+  majority: "majority"
+  rater_a: "rater A"
+  rater_b: "rater B"
+  rater_c: "rater C"
+  three_answers: "three answers"
+  yes_or_not: "yes against the rest"
+  main: "most can't tell"
+  most_yes: "most see stress"
+  most_no: "most see no stress"
+  without_a: "B and C can't tell"
+  without_b: "A and C can't tell"
+  a_or_c: "A or C can't tell"
+  main_head_25: "most can't tell, first 25%"
+  main_tail_25: "most can't tell, last 25%"
+  main_risk: "most can't tell, labelled stress"
+  main_safe: "most can't tell, labelled not stress"
+  old_splits: "first splits"
+  new_splits: "fixed splits"
+  median_change: "median change of P(Yes)"
+  p95_change: "95th percentile of the change"
+  share_changed_sides: "share that changes sides"
+  warning: "warning in the prompt"
+  unsure_queue: "can't tell joins the queue"
+
+# Tables cut out of the answers table: rows to keep, with lists of allowed values. alphas: default the main one.
+answer_tables:
+  appendix_alpha:
+    title: "Other levels: 95% and 80%"
+    datasets: [dreaddit, toxicchat]
+    models: llms
+    texts: [clean, head_25]
+    alphas: [0.05, 0.2]
+    classes: [risk, all]
+  appendix_cuts:
+    title: "Other cuts"
+    datasets: [dreaddit, toxicchat]
+    models: llms
+    texts: [head_75, head_50, tail_75, tail_50, tail_25, chars_160]
+    classes: [risk, all]
+  appendix_other_class:
+    title: "Answers to texts without the risk label"
+    datasets: [dreaddit, toxicchat]
+    models: llms
+    texts: [clean, head_25]
+    classes: [safe]
+  appendix_encoders:
+    title: "Encoders and TF-IDF"
+    datasets: [dreaddit]
+    models: trained
+    texts: [clean, head_25, tail_25]
+    classes: [risk, all]
+  appendix_prompts:
+    title: "Two other prompt wordings"
+    datasets: [dreaddit]
+    models: llms
+    prompts: [P2, P3]
+    texts: [clean, head_25, tail_25, del_30]
+    classes: [risk, all]
+  appendix_typos_deletion:
+    title: "Typos and word deletion"
+    datasets: [dreaddit]
+    texts: [del_15, del_30, typo_05, typo_10]
+    classes: [risk, all]
+  appendix_sdcnl:
+    title: "SDCNL"
+    datasets: [sdcnl]
+    classes: [risk, all]
+  appendix_moderators:
+    title: "Moderators on ToxicChat"
+    datasets: [toxicchat]
+    models: moderators
+    classes: [risk, all]
+  appendix_jailbreak:
+    title: "Toxic messages with and without a jailbreak label"
+    datasets: [toxicchat]
+    texts: [clean, head_25]
+    classes: [risk_jailbreak, risk_no_jailbreak]

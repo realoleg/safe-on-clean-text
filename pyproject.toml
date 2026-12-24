@@ -1,12 +1,13 @@
 [project]
 name = "safe-on-clean-text"
 version = "0.1.0"
-description = "Split conformal text screening on whole and degraded texts (Dreaddit, SDCNL)."
+description = "Conformal LLM screening on truncated text (Dreaddit, ToxicChat, SDCNL)."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "accelerate>=1.13.0",
     "datasets",
+    "matplotlib>=3.10.8,<3.11",
     "mlx-lm>=0.31.3,<0.32",
     "numpy",
     "openai>=3.24.0",

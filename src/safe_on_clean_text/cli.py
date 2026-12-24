@@ -15,6 +15,7 @@ from safe_on_clean_text.config import load_config
 DREADDIT = "configs/dreaddit.yaml"
 SDCNL = "configs/sdcnl.yaml"
 TOXICCHAT = "configs/toxicchat.yaml"
+PAPER = "configs/paper.yaml"
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,13 @@ def prompts(args: argparse.Namespace) -> None:
         logger.info("%d rows in %s", len(table), output_dir / f"{name}.csv")
 
 
+def paper(args: argparse.Namespace) -> None:
+    from safe_on_clean_text.paper.build import build
+
+    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s")
+    build(args.config, args.check, args.n_replicates)
+
+
 def train(args: argparse.Namespace) -> None:
     from safe_on_clean_text.models import baselines, encoders
 
@@ -150,6 +158,13 @@ def parser() -> argparse.ArgumentParser:
     prompts_parser.add_argument("--output-dir", required=True, help="Folder for the tables.")
     prompts_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
 
+    paper_parser = commands.add_parser(
+        "paper", help="Every number, table and figure of the paper from stored predictions; no texts needed."
+    )
+    paper_parser.add_argument("--config", default=PAPER, help=f"Paper config (default {PAPER}).")
+    paper_parser.add_argument("--check", action="store_true", help="Rebuild and compare with the committed files.")
+    paper_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the dataset configs).")
+
     train_parser = commands.add_parser("train", help="Train the TF-IDF baseline or the encoders.")
     # encoder-run (one unguarded run, the child process of `encoders`) is left out of the listing.
     targets = train_parser.add_subparsers(dest="target", required=True, metavar="{baselines,encoders}")
@@ -199,6 +214,8 @@ def main(argv: list[str] | None = None) -> None:
         answers(args)
     elif args.command == "prompts":
         prompts(args)
+    elif args.command == "paper":
+        paper(args)
     elif args.command == "train":
         train(args)
     else:

@@ -21,6 +21,8 @@ jobs:
         run: git diff --exit-code -- data
       - name: Tests
         run: uv run pytest
+      - name: Paper outputs match the committed files
+        run: uv run safe-on-clean-text paper --check
       - name: Data preparation test
         run: uv run pytest -m network
 
