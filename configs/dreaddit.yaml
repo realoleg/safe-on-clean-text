@@ -28,7 +28,7 @@ paths:
   checkpoints_dir: "results/checkpoints/tmp"
   manifests_dir: "data/manifests"
 
-# <family>_<percent>: head/tail keep that share of words, del/typo apply at that rate; order = M3-mix draw order.
+# <family>_<percent>: head/tail keep that share of words, del/typo apply at that rate.
 conditions: [
   "clean",
   "head_75", "head_50", "head_25",

@@ -12,7 +12,6 @@ from safe_on_clean_text.text import word_count
 
 # Families with a random stream; levels of one family share the stream, so they are nested.
 RANDOM_FAMILIES = ["del", "typo"]
-MIX_FAMILY = "mix"
 
 QWERTY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
 
@@ -186,19 +185,6 @@ def build_condition_texts(
             )
 
     return pd.concat(frames, ignore_index=True)
-
-
-def assign_mix(ids: pd.Series, conditions: list[str], base_seed: int) -> pd.Series:
-    """
-    M3-mix: one condition per example, drawn uniformly from the given conditions (in the given order)
-    with the stream seeded by hash(base seed, id, 'mix').
-    """
-
-    return pd.Series(
-        [conditions[make_stream(base_seed, example_id, MIX_FAMILY).integers(len(conditions))] for example_id in ids],
-        index=ids.index,
-        dtype=str,
-    )
 
 
 def load_condition_texts(path: str | Path) -> pd.DataFrame:

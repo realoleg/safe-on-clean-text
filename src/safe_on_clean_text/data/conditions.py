@@ -8,10 +8,8 @@ import pandas as pd
 
 from safe_on_clean_text.degradations import (
     LENGTH_BUCKET_LABELS,
-    MIX_FAMILY,
     QWERTY_NEIGHBORS,
     RANDOM_FAMILIES,
-    assign_mix,
     build_condition_texts,
     load_condition_texts,
     make_stream,
@@ -107,11 +105,10 @@ def check_conditions(
                 rows.append((split_name, f"{low}_nested_in_{high}", ok))
 
     # One stream per (example, family): seeds and the first draws must all differ.
-    stream_families = RANDOM_FAMILIES + [MIX_FAMILY]
     ids = pd.concat([df["id"] for df in splits.values()]).tolist()
-    seeds = [stream_seed(base_seed, example_id, family) for example_id in ids for family in stream_families]
+    seeds = [stream_seed(base_seed, example_id, family) for example_id in ids for family in RANDOM_FAMILIES]
     first_draws = [
-        tuple(make_stream(base_seed, example_id, family).random(2)) for example_id in ids for family in stream_families
+        tuple(make_stream(base_seed, example_id, family).random(2)) for example_id in ids for family in RANDOM_FAMILIES
     ]
     rows.append(("all", "stream_pairs", len(seeds)))
     rows.append(("all", "stream_unique_seeds", len(set(seeds))))
@@ -123,7 +120,6 @@ def check_conditions(
 
 def conditions_report(
     texts: pd.DataFrame,
-    mix: pd.DataFrame,
     splits: dict[str, pd.DataFrame],
     conditions: list[str],
     base_seed: int,
@@ -170,23 +166,6 @@ def conditions_report(
                 letters = sum(char.lower() in QWERTY_NEIGHBORS for text in originals for char in text)
                 rows.append(("rate", split_name, f"{condition}.changed_letter_share", round(changed / letters, 4)))
 
-    # Mix groups for the original calibration split and for the whole pool (resplits draw calibration from the pool).
-    pool = pd.concat([splits[name][["id", "label"]].assign(split=name) for name in splits], ignore_index=True)
-    for scope, scope_splits in [("calibration", ["calibration"]), ("pool", list(splits))]:
-        members = pool[pool["split"].isin(scope_splits)].merge(mix, on=["id", "split"])
-        mixed = members.merge(
-            texts[["id", "split", "condition", "length_bucket"]],
-            on=["id", "split", "condition"],
-        )
-        assert len(mixed) == len(members) == int(pool["split"].isin(scope_splits).sum())
-
-        for condition in conditions:
-            rows.append(("mix", scope, f"n.{condition}", int((mixed["condition"] == condition).sum())))
-        group_sizes = mixed.groupby(["length_bucket", "label"]).size()
-        for bucket in LENGTH_BUCKET_LABELS:
-            for label in [0, 1]:
-                rows.append(("mix", scope, f"bucket_label.{bucket}.{label}", int(group_sizes.get((bucket, label), 0))))
-
     for split_name, key, value in check_rows:
         rows.append(("checks", split_name, key, value))
 
@@ -195,8 +174,8 @@ def conditions_report(
 
 def build_conditions(config: dict) -> None:
     """
-    Degraded texts of every condition for calibration and test (conditions.csv), the M3-mix assignment
-    (mix_assignment.csv) and conditions_report.csv in data.processed_dir.
+    Degraded texts of every condition for calibration and test (conditions.csv) and conditions_report.csv in
+    data.processed_dir.
     """
 
     base_seed = int(config["seed"])
@@ -206,36 +185,17 @@ def build_conditions(config: dict) -> None:
     splits = {name: pd.read_csv(data_dir / f"{name}.csv") for name in SPLITS}
 
     texts_path = data_dir / "conditions.csv"
-    mix_path = data_dir / "mix_assignment.csv"
     report_path = data_dir / "conditions_report.csv"
 
     build_condition_texts(splits, conditions, base_seed).to_csv(texts_path, index=False)
 
-    # M3-mix assignment for the whole pool (calibration then test): resplits draw calibration from both.
-    # It is used on the calibration side only; test sides are evaluated in each condition separately.
-    mix = pd.concat(
-        [
-            pd.DataFrame(
-                {
-                    "id": splits[name]["id"].to_numpy(),
-                    "condition": assign_mix(splits[name]["id"], conditions, base_seed).to_numpy(),
-                    "split": name,
-                }
-            )
-            for name in SPLITS
-        ],
-        ignore_index=True,
-    )
-    mix.to_csv(mix_path, index=False)
-
     # Checks and report use the texts read back from disk, exactly as the models will see them.
     texts = load_condition_texts(texts_path)
     check_rows = check_conditions(texts, splits, conditions, base_seed)
-    report = conditions_report(texts, mix, splits, conditions, base_seed, texts_path, check_rows)
+    report = conditions_report(texts, splits, conditions, base_seed, texts_path, check_rows)
     report.to_csv(report_path, index=False)
 
     print("Saved condition texts to: ", texts_path.resolve())
-    print("Saved M3-mix assignment to: ", mix_path.resolve())
     print("Saved report to: ", report_path.resolve())
     print(report[report["section"].isin(["file", "rate", "checks"])].to_string(index=False))
 
