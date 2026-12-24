@@ -61,11 +61,11 @@ def make_stream(base_seed: int, example_id: int, family: str) -> np.random.Gener
 
 def parse_condition(condition: str) -> tuple[str, float]:
     """
-    'head_25' -> ('head', 0.25); 'typo_05' -> ('typo', 0.05).
+    'head_25' -> ('head', 0.25); 'typo_05' -> ('typo', 0.05); 'chars_160' -> ('chars', 160).
     """
 
     family, level = condition.split("_")
-    return family, int(level) / 100
+    return family, int(level) if family == "chars" else int(level) / 100
 
 
 def keep_head(text: str, fraction: float) -> str:
@@ -137,6 +137,8 @@ def apply_condition(df: pd.DataFrame, condition: str, base_seed: int) -> pd.Seri
         out = [keep_head(text, level) for text in texts]
     elif family == "tail":
         out = [keep_tail(text, level) for text in texts]
+    elif family == "chars":
+        out = [text[:level] for text in texts]
     elif family == "del":
         out = [
             delete_words(text, level, make_stream(base_seed, example_id, family))

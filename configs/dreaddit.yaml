@@ -6,6 +6,12 @@ data:
   # Hugging Face dataset revision (pinned commit).
   revision: "172a8a10aca8629a6e0b4b34b97299f38f0dd395"
   processed_dir: "data/processed/dreaddit"
+  splits: [train, validation, calibration, test]
+  # Resplits draw calibration and test from these.
+  pool_splits: [calibration, test]
+  # Splits with a text for every condition in conditions.csv.
+  degraded_splits: [calibration, test]
+  manifest_columns: [id]
   # Pool = HF train + validation, StratifiedGroupKFold by post_id; inclusive fold ranges; official HF test kept as test.
   split:
     n_splits: 20
@@ -28,7 +34,7 @@ paths:
   checkpoints_dir: "results/checkpoints/tmp"
   manifests_dir: "data/manifests"
 
-# <family>_<percent>: head/tail keep that share of words, del/typo apply at that rate.
+# <family>_<percent>: head/tail keep that share of words, del/typo apply at that rate. chars_<n>: first n characters.
 conditions: [
   "clean",
   "head_75", "head_50", "head_25",

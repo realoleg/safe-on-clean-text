@@ -18,8 +18,6 @@ from safe_on_clean_text.degradations import (
 )
 from safe_on_clean_text.provenance import file_sha256
 
-SPLITS = ["calibration", "test"]
-
 
 def is_subsequence(short: list[str], long: list[str]) -> bool:
     remaining = iter(long)
@@ -84,6 +82,9 @@ def check_conditions(
                     expected = words[:keep_n] if family == "head" else words[-keep_n:]
                     ok &= degraded.split() == expected
                 rows.append((split_name, f"{condition}_exact_words", ok))
+            elif family == "chars":
+                expected_texts = [original[: parse_condition(condition)[1]] for original in originals]
+                rows.append((split_name, f"{condition}_exact_characters", by_condition[condition] == expected_texts))
 
         for family in RANDOM_FAMILIES:
             levels = sorted(
@@ -174,7 +175,7 @@ def conditions_report(
 
 def build_conditions(config: dict) -> None:
     """
-    Degraded texts of every condition for calibration and test (conditions.csv) and conditions_report.csv in
+    Degraded texts of every condition for data.degraded_splits (conditions.csv) and conditions_report.csv in
     data.processed_dir.
     """
 
@@ -182,7 +183,7 @@ def build_conditions(config: dict) -> None:
     data_dir = Path(config["data"]["processed_dir"])
     conditions = config["conditions"]
 
-    splits = {name: pd.read_csv(data_dir / f"{name}.csv") for name in SPLITS}
+    splits = {name: pd.read_csv(data_dir / f"{name}.csv") for name in config["data"]["degraded_splits"]}
 
     texts_path = data_dir / "conditions.csv"
     report_path = data_dir / "conditions_report.csv"

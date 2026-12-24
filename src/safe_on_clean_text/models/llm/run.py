@@ -24,14 +24,17 @@ METAL_ERROR_MARGIN_SECONDS = 120
 
 def planned_examples(config: dict, data_dir: Path, conditions: list[str] | str) -> list[tuple[Any, str, str, str]]:
     """
-    Clean validation, then calibration and test in each listed condition (texts from the saved conditions file).
+    Clean validation (if the dataset has one), then the pool splits in each listed condition (texts from the saved
+    conditions file).
     """
 
-    validation = pd.read_csv(data_dir / "validation.csv")
-    examples = [(int(i), "validation", "clean", str(t)) for i, t in zip(validation["id"], validation["text"])]
+    examples = []
+    if "validation" in config["data"]["splits"]:
+        validation = pd.read_csv(data_dir / "validation.csv")
+        examples = [(int(i), "validation", "clean", str(t)) for i, t in zip(validation["id"], validation["text"])]
     condition_texts = load_condition_texts(data_dir / "conditions.csv")
     for condition in config["conditions"] if conditions == "all" else conditions:
-        for split_name in ["calibration", "test"]:
+        for split_name in config["data"]["pool_splits"]:
             ids = pd.read_csv(data_dir / f"{split_name}.csv")["id"]
             texts = select_condition_texts(condition_texts, split_name, condition, ids)
             examples += [(int(i), split_name, condition, str(t)) for i, t in zip(ids, texts)]

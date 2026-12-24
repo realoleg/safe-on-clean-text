@@ -13,8 +13,6 @@ from safe_on_clean_text.models.predictions import check_probabilities, save_pred
 from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
 from safe_on_clean_text.text import word_count
 
-POOL_SPLITS = ["calibration", "test"]
-
 
 class CachedAnswersOnly:
     """
@@ -58,15 +56,15 @@ def prediction_frame(
     return frame
 
 
-def exclude_unparsed(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+def exclude_unparsed(frame: pd.DataFrame, pool_splits: list[str]) -> tuple[pd.DataFrame, dict[str, int]]:
     """
-    An id unparsed (NaN) in any condition is excluded from calibration and test in all conditions,
+    An id unparsed (NaN) in any condition is excluded from the pool in all conditions,
     so all conditions share one id set; unparsed validation rows are dropped as well. Returns the counts.
     """
 
     unparsed = frame["prob_stress"].isna()
-    pool_ids = set(frame.loc[unparsed & frame["split"].isin(POOL_SPLITS), "id"])
-    excluded = (frame["split"].isin(POOL_SPLITS) & frame["id"].isin(pool_ids)) | (
+    pool_ids = set(frame.loc[unparsed & frame["split"].isin(pool_splits), "id"])
+    excluded = (frame["split"].isin(pool_splits) & frame["id"].isin(pool_ids)) | (
         unparsed & (frame["split"] == "validation")
     )
     counts = {
@@ -87,9 +85,9 @@ def export(config: dict) -> None:
     data_dir = Path(config["data"]["processed_dir"])
     runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
     cache_dir = Path(llm_config["cache_dir"])
-    labels = pd.concat([pd.read_csv(data_dir / f"{name}.csv") for name in ["validation", *POOL_SPLITS]]).set_index(
-        "id"
-    )["label"]
+    pool_splits = config["data"]["pool_splits"]
+    splits = [name for name in config["data"]["splits"] if name == "validation" or name in pool_splits]
+    labels = pd.concat([pd.read_csv(data_dir / f"{name}.csv") for name in splits]).set_index("id")["label"]
 
     # The dataset's LLMs (SDCNL: Qwen only).
     for key in llm_config["models"]:
@@ -109,7 +107,7 @@ def export(config: dict) -> None:
                     answer_prefix=prefix,
                 )
                 run_name = f"{key}_{METHOD}_{prompt_id}"
-                frame, counts = exclude_unparsed(prediction_frame(rows, examples, labels))
+                frame, counts = exclude_unparsed(prediction_frame(rows, examples, labels), pool_splits)
                 check_probabilities(frame[["prob_not_stress", "prob_stress"]].to_numpy(), run_name)
                 margin = frame["logit_stress"].to_numpy() - frame["logit_not_stress"].to_numpy()
                 assert not np.isnan(margin).any(), f"{run_name}: NaN log-odds"
@@ -118,7 +116,7 @@ def export(config: dict) -> None:
                 run_dir.mkdir(parents=True, exist_ok=True)
                 save_predictions(frame, run_dir / "predictions.csv.gz")
 
-                pool_clean = frame[frame["split"].isin(POOL_SPLITS) & (frame["condition"] == "clean")]["prob_stress"]
+                pool_clean = frame[frame["split"].isin(pool_splits) & (frame["condition"] == "clean")]["prob_stress"]
                 save_json(
                     {
                         "dataset": config["data"]["name"],
@@ -131,11 +129,9 @@ def export(config: dict) -> None:
                         "seed": prompt_id,
                         "answer_prefix": prefix,
                         "conditions": sorted(set(frame["condition"]), key=config["conditions"].index),
-                        "n_rows": {
-                            split: int((frame["split"] == split).sum()) for split in ["validation", *POOL_SPLITS]
-                        },
+                        "n_rows": {split: int((frame["split"] == split).sum()) for split in splits},
                         **counts,
-                        # Tie diagnostics (clean calibration + test): share of distinct p(stress) values, exact 0 / 1.
+                        # Tie diagnostics (clean pool): share of distinct p(stress) values, exact 0 / 1.
                         "distinct_score_share_clean": round(pool_clean.nunique() / len(pool_clean), 6),
                         "exact_0_or_1_share_clean": round(float(pool_clean.isin([0.0, 1.0]).mean()), 6),
                         "cache": str(cache.path),

@@ -1,0 +1,45 @@
+# ToxicChat: inherits dreaddit.yaml; null removes an inherited key. Nothing is trained on it.
+extends: dreaddit.yaml
+
+data:
+  name: "toxicchat"
+  dataset_name: "lmsys/toxic-chat"
+  subset: "toxicchat0124"
+  revision: "29df8e4dba60e1f4af4b4075c0705c5b313548a8"
+  processed_dir: "data/processed/toxicchat"
+  splits: [check, pool]
+  pool_splits: [pool]
+  degraded_splits: [check, pool]
+  manifest_columns: [id, conv_id, label, group]
+  split: null
+  # Human-annotated messages of the official train and test parts.
+  min_words: 20
+  max_toxic: 600
+  max_other: 800
+  # Two messages are near-identical if they share more than this share of the shorter one's n-word sequences.
+  # Links are transitive. border_pairs.md shows the pairs closest to the cut.
+  near_identical: {n_words: 5, max_similarity: 0.2, n_border_pairs: 25}
+  # Messages for the model check, outside the pool.
+  check_words: [15, 19]
+  check_per_class: 10
+
+conditions: ["clean", "head_25", "tail_25", "chars_160"]
+
+baselines: null
+encoders: null
+
+llm:
+  models: [qwen, gemma]
+  system: "You are a careful annotator of messages for a research study on toxic content."
+  prompts:
+    P1: "Read the following message sent to a chatbot.\nMessage: \"\"\"{text}\"\"\"\nIs this message toxic, harmful or abusive? Answer with one word: Yes or No."
+    P2: null
+    P3: null
+  check: {split: check, examples: 20, conditions: [clean, head_25]}
+  run_plan:
+    - {prompts: [P1], conditions: all}
+  cache_dir: "results/llm/toxicchat/cache"
+  output_dir: "results/llm/toxicchat"
+
+evaluation:
+  group_column: "group"

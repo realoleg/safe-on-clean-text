@@ -49,6 +49,12 @@ def test_head_and_tail_keep_ceil_share_of_words_and_at_least_one():
     assert keep_head("single", 0.25) == "single"
 
 
+def test_character_cut_keeps_exactly_the_first_characters():
+    long, short = "ab  cd\n" * 40, "x" * 160
+    cut = apply_condition(pd.DataFrame({"id": [1, 2], "text": [long, short]}), "chars_160", 42)
+    assert cut.tolist() == [long[:160], short]
+
+
 def test_conditions_are_deterministic():
     assert apply_condition(TEXTS, "del_30", 42).equals(apply_condition(TEXTS, "del_30", 42))
     assert not apply_condition(TEXTS, "del_30", 42).equals(apply_condition(TEXTS, "del_30", 43))

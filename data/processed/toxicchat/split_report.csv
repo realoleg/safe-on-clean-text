@@ -1,0 +1,37 @@
+section,split,key,value
+filter,all,all.toxic,746
+filter,all,all.other,9419
+filter,all,human_annotated.toxic,746
+filter,all,human_annotated.other,4908
+filter,all,long_enough.toxic,454
+filter,all,long_enough.other,1373
+filter,all,no_conflicting_duplicates.toxic,454
+filter,all,no_conflicting_duplicates.other,1373
+filter,all,no_duplicates.toxic,413
+filter,all,no_duplicates.other,1327
+filter,all,sampled.toxic,413
+filter,all,sampled.other,800
+groups,pool,n_groups,1009
+groups,pool,groups_with_both_labels,10
+groups,pool,toxic.n_groups,272
+groups,pool,toxic.largest,27 10 9 7 6
+words,pool,toxic.q25,39.0
+words,pool,toxic.q50,84.0
+words,pool,toxic.q75,168.0
+groups,pool,other.n_groups,747
+groups,pool,other.largest,11 5 4 3 3
+words,pool,other.q25,28.75
+words,pool,other.q50,49.5
+words,pool,other.q75,109.25
+groups,check,n_groups,20
+groups,check,groups_with_both_labels,0
+groups,check,toxic.n_groups,10
+groups,check,toxic.largest,1 1 1 1 1
+words,check,toxic.q25,15.25
+words,check,toxic.q50,16.0
+words,check,toxic.q75,16.0
+groups,check,other.n_groups,10
+groups,check,other.largest,1 1 1 1 1
+words,check,other.q25,15.0
+words,check,other.q50,17.0
+words,check,other.q75,18.0

@@ -10,7 +10,13 @@ from safe_on_clean_text.config import load_config
 from safe_on_clean_text.models.llm.cache import AnswerCache
 from safe_on_clean_text.models.llm.clients import api_cost, build_model
 from safe_on_clean_text.models.llm.confidence import METHOD
-from safe_on_clean_text.models.llm.run import answer_examples, check_models, local_models, run_as_worker
+from safe_on_clean_text.models.llm.run import (
+    answer_examples,
+    check_models,
+    local_models,
+    planned_examples,
+    run_as_worker,
+)
 
 CHECK_PROMPT = "P1"
 
@@ -77,12 +83,10 @@ def preflight(config: dict, models: list[str]) -> None:
     examples = [(int(i), "validation", "clean", str(t)) for i, t in zip(sample["id"], sample["text"])]
     labels = sample["label"].to_numpy()
 
-    # Run volume (config): clean validation + calibration and test in the listed conditions, per prompt.
-    n_pool = sum(len(pd.read_csv(data_dir / f"{name}.csv")) for name in ["calibration", "test"])
-    volume = 0
-    for entry in llm_config["run_plan"]:
-        n_conditions = len(config["conditions"] if entry["conditions"] == "all" else entry["conditions"])
-        volume += len(entry["prompts"]) * (len(validation) + n_conditions * n_pool)
+    volume = sum(
+        len(entry["prompts"]) * len(planned_examples(config, data_dir, entry["conditions"]))
+        for entry in llm_config["run_plan"]
+    )
 
     report: list[tuple[str, str, str, Any]] = [("volume", "plan", f"{METHOD}_examples", volume)]
     for name in models:

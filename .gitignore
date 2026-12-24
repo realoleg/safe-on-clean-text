@@ -45,3 +45,9 @@ data/processed/sdcnl/validation.csv
 data/processed/sdcnl/calibration.csv
 data/processed/sdcnl/test.csv
 data/processed/sdcnl/conditions.csv
+
+# ToxicChat: message texts, downloaded by `safe-on-clean-text prepare`
+data/processed/toxicchat/check.csv
+data/processed/toxicchat/pool.csv
+data/processed/toxicchat/conditions.csv
+data/processed/toxicchat/border_pairs.md

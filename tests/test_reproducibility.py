@@ -26,9 +26,11 @@ def test_data_preparation_reproduces_the_committed_outputs(tmp_path):
     sdcnl = copy.deepcopy(load_config(str(REPO / "configs/sdcnl.yaml")))
     sdcnl["data"]["raw_path"] = str(tmp_path / "raw" / "sdcnl.csv")
     sdcnl["data"]["processed_dir"] = str(tmp_path / "processed" / "sdcnl")
-    for config in (dreaddit, sdcnl):
+    toxicchat = copy.deepcopy(load_config(str(REPO / "configs/toxicchat.yaml")))
+    toxicchat["data"]["processed_dir"] = str(tmp_path / "processed" / "toxicchat")
+    for config in (dreaddit, sdcnl, toxicchat):
         config["paths"]["manifests_dir"] = str(tmp_path / "manifests")
-    for config, name in [(dreaddit, "dreaddit.yaml"), (sdcnl, "sdcnl.yaml")]:
+    for config, name in [(dreaddit, "dreaddit.yaml"), (sdcnl, "sdcnl.yaml"), (toxicchat, "toxicchat.yaml")]:
         command = [
             sys.executable,
             "-m",
@@ -39,9 +41,9 @@ def test_data_preparation_reproduces_the_committed_outputs(tmp_path):
         ]
         subprocess.run(command, check=True, cwd=REPO)
 
-    for dataset in ["dreaddit", "sdcnl"]:
+    for dataset in ["dreaddit", "sdcnl", "toxicchat"]:
         produced = tmp_path / "processed" / dataset
         for name in ["split_report.csv", "conditions_report.csv"]:
             assert same(produced / name, f"data/processed/{dataset}/{name}"), (dataset, name)
-    for name in ["dreaddit.csv", "sdcnl.csv", "checksums.sha256"]:
+    for name in ["dreaddit.csv", "sdcnl.csv", "toxicchat.csv", "checksums.sha256"]:
         assert same(tmp_path / "manifests" / name, f"data/manifests/{name}"), name

@@ -8,23 +8,23 @@ from sklearn.model_selection import StratifiedGroupKFold
 
 from safe_on_clean_text.conformal.scores import score_frame
 
-POOL_SPLITS = ["calibration", "test"]
 
-
-def load_pool(data_dir: Path, group_column: str) -> pd.DataFrame:
+def load_pool(data_dir: Path, pool_splits: list[str], group_column: str) -> pd.DataFrame:
     """
-    The resplit pool: calibration rows, then test rows, with the columns the evaluation needs;
-    "group" = the column resplits keep together (Dreaddit: post_id; SDCNL: author_group).
+    The resplit pool: the rows of pool_splits in that order, with the columns the evaluation needs;
+    "group" = the column resplits keep together (post, author or near-identical messages).
     """
 
-    pool = pd.concat([pd.read_csv(data_dir / f"{name}.csv") for name in POOL_SPLITS], ignore_index=True)
-    return pool.assign(group=pool[group_column])[["id", "group", "label"]]
+    pool = pd.concat(
+        [pd.read_csv(data_dir / f"{name}.csv").assign(split=name) for name in pool_splits], ignore_index=True
+    )
+    return pool.assign(group=pool[group_column])[["id", "group", "label", "split"]]
 
 
 def make_replicates(pool: pd.DataFrame, n_replicates: int, n_folds: int) -> list[tuple[np.ndarray, np.ndarray]]:
     """
     (calibration positions, test positions) in the pool for every resplit.
-    Resplit r: StratifiedGroupKFold(n_folds, shuffle=True, random_state=r) by group (post / author), fold 0 ->
+    Resplit r: StratifiedGroupKFold(n_folds, shuffle=True, random_state=r) by group, fold 0 ->
     calibration, fold 1 -> test.
     """
 
@@ -49,13 +49,15 @@ def available_conditions(predictions: pd.DataFrame, conditions: list[str]) -> li
 
 def pool_frames(predictions: pd.DataFrame, pool: pd.DataFrame, conditions: list[str]) -> dict[str, pd.DataFrame]:
     """
-    Evaluation frame of the pool (calibration rows, then test rows) for every condition.
+    Evaluation frame of the pool (same rows and order) for every condition.
     """
 
     frames = {}
     for condition in conditions:
         rows = predictions[predictions["condition"] == condition]
-        frame = pd.concat([score_frame(rows[rows["split"] == name]) for name in POOL_SPLITS], ignore_index=True)
+        frame = pd.concat(
+            [score_frame(rows[rows["split"] == name]) for name in pool["split"].unique()], ignore_index=True
+        )
         assert np.array_equal(frame["id"].to_numpy(), pool["id"].to_numpy())
         frames[condition] = frame
     return frames

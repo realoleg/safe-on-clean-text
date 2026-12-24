@@ -12,17 +12,19 @@ from safe_on_clean_text.config import load_config
 
 DREADDIT = "configs/dreaddit.yaml"
 SDCNL = "configs/sdcnl.yaml"
+TOXICCHAT = "configs/toxicchat.yaml"
 
 
 def prepare(config_paths: list[str]) -> None:
-    from safe_on_clean_text.data import dreaddit, sdcnl
+    from safe_on_clean_text.data import dreaddit, sdcnl, toxicchat
     from safe_on_clean_text.data.conditions import build_conditions
     from safe_on_clean_text.data.manifest import write_manifest
 
+    # Each dataset has its own source and split procedure.
+    datasets = {"dreaddit": dreaddit, "sdcnl": sdcnl, "toxicchat": toxicchat}
     for path in config_paths:
         config = load_config(path)
-        # Each dataset has its own source and split procedure (data/dreaddit.py, data/sdcnl.py).
-        (sdcnl if config["data"]["name"] == "sdcnl" else dreaddit).prepare(config)
+        datasets[config["data"]["name"]].prepare(config)
         build_conditions(config)
         write_manifest(config)
 
@@ -71,7 +73,7 @@ def parser() -> argparse.ArgumentParser:
         sub.add_argument("--config", default=DREADDIT, help=f"Dataset config (default {DREADDIT}).")
 
     prepare_parser = commands.add_parser("prepare", help="Download and split the datasets; build the degraded texts.")
-    prepare_parser.add_argument("--config", help=f"Only this dataset config (default: {DREADDIT} and {SDCNL}).")
+    prepare_parser.add_argument("--config", help="Only this dataset config (default: all three).")
 
     report_parser = commands.add_parser("report", help="Reliability report of one predictions file.")
     report_parser.add_argument("predictions", help="Predictions CSV(.gz) in the run-folder format.")
@@ -126,7 +128,7 @@ def main(argv: list[str] | None = None) -> None:
     load_dotenv()
     args = parser().parse_args(argv)
     if args.command == "prepare":
-        prepare([args.config] if args.config else [DREADDIT, SDCNL])
+        prepare([args.config] if args.config else [DREADDIT, SDCNL, TOXICCHAT])
     elif args.command == "report":
         report(args)
     elif args.command == "train":

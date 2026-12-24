@@ -31,8 +31,8 @@ def reliability_report(
     Reliability report of one model's predictions on a dataset of this repository.
 
     predictions_path: a CSV (optionally .gz) in the format of results/runs/<dataset>/<model>/seed_<seed>/predictions.csv.gz:
-        one row per (id, split, condition) with the columns in REQUIRED_COLUMNS, covering every calibration and test id of
-        the config's dataset for at least the clean condition; validation rows are ignored.
+        one row per (id, split, condition) with the columns in REQUIRED_COLUMNS, covering every pool id (calibration
+        and test) of the config's dataset for at least the clean condition; validation rows are ignored.
     output_dir: receives long.parquet (per resplit x condition x method x alpha), summary.csv (median and 2.5-97.5% over
         resplits of every metric) and report.csv (the headline table returned here).
     methods: conformal methods (default M0, M1, M3).
@@ -49,7 +49,8 @@ def reliability_report(
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    missing_splits = [name for name in ["calibration", "test"] if not (data_dir / f"{name}.csv").exists()]
+    pool_splits = config["data"]["pool_splits"]
+    missing_splits = [name for name in pool_splits if not (data_dir / f"{name}.csv").exists()]
     if missing_splits:
         raise FileNotFoundError(
             f"{data_dir} lacks the prepared splits {missing_splits}; run `safe-on-clean-text prepare` first"
@@ -62,7 +63,7 @@ def reliability_report(
     if "clean" not in set(predictions["condition"]):
         raise ValueError("predictions file has no clean condition")
 
-    pool = load_pool(data_dir, evaluation["group_column"])
+    pool = load_pool(data_dir, pool_splits, evaluation["group_column"])
     replicates = make_replicates(
         pool, int(n_replicates or evaluation["n_replicates"]), int(evaluation["resplit_folds"])
     )
