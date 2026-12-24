@@ -9,7 +9,6 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
 from sklearn.pipeline import Pipeline
-from sklearn.svm import LinearSVC
 
 from safe_on_clean_text.data.splits import load_split
 from safe_on_clean_text.degradations import iter_prediction_inputs, load_condition_texts
@@ -20,6 +19,8 @@ from safe_on_clean_text.models.predictions import (
     save_predictions,
 )
 from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
+
+MODEL_KEY = "tfidf_logreg"
 
 
 def build_vectorizer(max_features: int, ngram_range: tuple[int, int]) -> TfidfVectorizer:
@@ -36,15 +37,6 @@ def build_logreg(max_features: int, ngram_range: tuple[int, int], c_value: float
         steps=[
             ("tfidf", build_vectorizer(max_features, ngram_range)),
             ("clf", LogisticRegression(C=c_value, max_iter=2000, solver="liblinear", random_state=seed)),
-        ]
-    )
-
-
-def build_linear_svm(max_features: int, ngram_range: tuple[int, int], seed: int) -> Pipeline:
-    return Pipeline(
-        steps=[
-            ("tfidf", build_vectorizer(max_features, ngram_range)),
-            ("clf", LinearSVC(max_iter=5000, random_state=seed)),
         ]
     )
 
@@ -92,8 +84,8 @@ def logreg_logits(model: Pipeline, texts: pd.Series) -> np.ndarray:
 
 def train(config: dict) -> None:
     """
-    TF-IDF + LogReg (C by validation macro-F1) and LinearSVC -> one run folder each (predictions on every split and
-    condition, run_meta.json).
+    TF-IDF + LogReg (C by validation macro-F1) -> one run folder (predictions on every split and condition,
+    run_meta.json).
     """
 
     started_at = timestamp()
@@ -121,71 +113,46 @@ def train(config: dict) -> None:
         seed=seed,
     )
 
-    svm = build_linear_svm(max_features, ngram_range, seed)
-    svm.fit(split_to_df["train"]["text"].tolist(), split_to_df["train"]["label"].to_numpy())
+    prediction_frames: list[pd.DataFrame] = []
+    clean_metrics: dict[str, dict[str, float]] = {}
 
-    model_details = {
-        "tfidf_logreg": {
+    for split_name, condition, df, texts in iter_prediction_inputs(split_to_df, condition_texts, conditions):
+        frame = prediction_rows(df["id"], split_name, condition, df["label"], texts, logreg_logits(logreg, texts))
+        prediction_frames.append(frame)
+
+        if condition == "clean":
+            clean_metrics[split_name] = classification_metrics(frame["label"], predicted_labels(frame))
+
+    run_dir = Path(config["paths"]["runs_dir"]) / dataset / MODEL_KEY / f"seed_{seed}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    save_predictions(pd.concat(prediction_frames, ignore_index=True), run_dir / "predictions.csv.gz")
+
+    save_json(
+        {
+            "dataset": dataset,
+            "model": MODEL_KEY,
+            "seed": seed,
+            "commit": commit_hash(),
             "logreg_c": best_c,
             "validation_macro_f1_by_c": {str(c_value): score for c_value, score in c_scores.items()},
-            "in_conformal": True,
-        },
-        "tfidf_linear_svm": {"svm_c": float(svm.named_steps["clf"].C), "in_conformal": False},
-    }
-
-    for model_key, model in {"tfidf_logreg": logreg, "tfidf_linear_svm": svm}.items():
-        prediction_frames: list[pd.DataFrame] = []
-        clean_metrics: dict[str, dict[str, float]] = {}
-
-        for split_name, condition, df, texts in iter_prediction_inputs(split_to_df, condition_texts, conditions):
-            if model_key == "tfidf_logreg":
-                frame = prediction_rows(
-                    df["id"], split_name, condition, df["label"], texts, logits=logreg_logits(model, texts)
-                )
-            else:
-                frame = prediction_rows(
-                    df["id"],
-                    split_name,
-                    condition,
-                    df["label"],
-                    texts,
-                    decision_scores=model.decision_function(texts.tolist()),
-                )
-            prediction_frames.append(frame)
-
-            if condition == "clean":
-                clean_metrics[split_name] = classification_metrics(frame["label"], predicted_labels(frame))
-
-        run_dir = Path(config["paths"]["runs_dir"]) / dataset / model_key / f"seed_{seed}"
-        run_dir.mkdir(parents=True, exist_ok=True)
-        save_predictions(pd.concat(prediction_frames, ignore_index=True), run_dir / "predictions.csv.gz")
-
-        save_json(
-            {
-                "dataset": dataset,
-                "model": model_key,
+            "vocabulary_size": len(logreg.named_steps["tfidf"].vocabulary_),
+            "conditions": conditions,
+            "n_rows": {name: len(df) for name, df in split_to_df.items()},
+            "clean_metrics": clean_metrics,
+            "total_seconds": round(time.perf_counter() - start_time, 1),
+            "started_at": started_at,
+            "finished_at": timestamp(),
+            "versions": library_versions(),
+            "config": {
                 "seed": seed,
-                "commit": commit_hash(),
-                **model_details[model_key],
-                "vocabulary_size": len(model.named_steps["tfidf"].vocabulary_),
+                "data": config["data"],
+                "baselines": baseline_config,
                 "conditions": conditions,
-                "n_rows": {name: len(df) for name, df in split_to_df.items()},
-                "clean_metrics": clean_metrics,
-                "total_seconds": round(time.perf_counter() - start_time, 1),
-                "started_at": started_at,
-                "finished_at": timestamp(),
-                "versions": library_versions(),
-                "config": {
-                    "seed": seed,
-                    "data": config["data"],
-                    "baselines": baseline_config,
-                    "conditions": conditions,
-                },
             },
-            run_dir / "run_meta.json",
-        )
+        },
+        run_dir / "run_meta.json",
+    )
 
-        print(f"Saved run folder to: {run_dir.resolve()}")
-        print(pd.DataFrame(clean_metrics).T.round(4).to_string())
-
+    print(f"Saved run folder to: {run_dir.resolve()}")
+    print(pd.DataFrame(clean_metrics).T.round(4).to_string())
     print(f"\nLogReg C by validation macro-F1: {c_scores} -> C = {best_c}")

@@ -20,7 +20,7 @@ data:
 baselines:
   max_features: 20000
   ngram_range: [1, 2]
-  # LogReg C by validation macro-F1 (ties -> smaller C); LinearSVC uses C = 1.
+  # LogReg C by validation macro-F1 (ties -> smaller C).
   logreg_c_grid: [0.1, 0.3, 1, 3, 10]
 
 paths:

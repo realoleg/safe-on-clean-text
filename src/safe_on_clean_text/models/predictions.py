@@ -40,12 +40,11 @@ def prediction_rows(
     condition: str,
     labels: pd.Series,
     texts: pd.Series,
-    logits: np.ndarray | None = None,
-    decision_scores: np.ndarray | None = None,
+    logits: np.ndarray,
 ) -> pd.DataFrame:
     """
     Prediction rows of one (split, condition) in the shared run schema. Texts are used only for n_words
-    and are never stored. Probabilistic models give 2-class logits; LinearSVC gives decision scores.
+    and are never stored.
     """
 
     out = pd.DataFrame(
@@ -58,29 +57,22 @@ def prediction_rows(
         }
     )
 
-    if logits is not None:
-        assert logits.shape == (len(out), 2), logits.shape
-        probabilities = softmax(logits)
-        out["prob_not_stress"] = probabilities[:, 0]
-        out["prob_stress"] = probabilities[:, 1]
-        out["logit_not_stress"] = logits[:, 0]
-        out["logit_stress"] = logits[:, 1]
-
-    if decision_scores is not None:
-        assert decision_scores.shape == (len(out),), decision_scores.shape
-        out["decision_score"] = decision_scores
+    assert logits.shape == (len(out), 2), logits.shape
+    probabilities = softmax(logits)
+    out["prob_not_stress"] = probabilities[:, 0]
+    out["prob_stress"] = probabilities[:, 1]
+    out["logit_not_stress"] = logits[:, 0]
+    out["logit_stress"] = logits[:, 1]
 
     return out
 
 
 def predicted_labels(predictions: pd.DataFrame) -> np.ndarray:
     """
-    Hard labels: argmax of probabilities, or the sign of the decision score.
+    Hard labels: argmax of probabilities.
     """
 
-    if "prob_stress" in predictions.columns:
-        return (predictions["prob_stress"] > predictions["prob_not_stress"]).astype(int).to_numpy()
-    return (predictions["decision_score"] > 0).astype(int).to_numpy()
+    return (predictions["prob_stress"] > predictions["prob_not_stress"]).astype(int).to_numpy()
 
 
 def save_predictions(predictions: pd.DataFrame, path: str | Path) -> None:
