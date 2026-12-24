@@ -51,3 +51,6 @@ data/processed/toxicchat/check.csv
 data/processed/toxicchat/pool.csv
 data/processed/toxicchat/conditions.csv
 data/processed/toxicchat/border_pairs.md
+
+# Check texts with model answers (`llm preflight`)
+data/processed/*/check_answers.md

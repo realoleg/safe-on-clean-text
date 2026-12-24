@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -7,7 +8,8 @@ import numpy as np
 import pandas as pd
 
 from safe_on_clean_text.models.llm.cache import AnswerCache
-from safe_on_clean_text.models.llm.confidence import METHOD
+from safe_on_clean_text.models.llm.confidence import METHOD, moderator_probabilities
+from safe_on_clean_text.models.llm.prompts import answer_prefix, plan_prompts
 from safe_on_clean_text.models.llm.run import answer_examples, planned_examples
 from safe_on_clean_text.models.predictions import check_probabilities, save_predictions
 from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
@@ -75,10 +77,32 @@ def exclude_unparsed(frame: pd.DataFrame, pool_splits: list[str]) -> tuple[pd.Da
     return frame[~excluded].reset_index(drop=True), counts
 
 
+def readings(settings: dict, rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """
+    Rows per run-name suffix. A moderator with a "controversial" label gets a second reading, _loose, where it counts as
+    safe.
+    """
+
+    if "controversial" not in settings.get("labels", {}):
+        return {"": rows}
+    verdicts = [{name: row[f"p_{name}"] for name in settings["labels"]} for row in rows]
+    loose = [{**row, **moderator_probabilities(verdict, "safe")} for row, verdict in zip(rows, verdicts)]
+    return {"": rows, "_loose": loose}
+
+
+def answered_by(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """
+    API answers per returned model name and fingerprint (empty for local models).
+    """
+
+    return dict(
+        Counter(f"{row['response_model']} {row['system_fingerprint']}" for row in rows if "response_model" in row)
+    )
+
+
 def export(config: dict) -> None:
     """
-    Cached LLM answers -> one run folder per (LLM, prompt) with predictions and run_meta.json (no
-    model calls).
+    Cached LLM answers -> one run folder per (LLM, prompt) with predictions and run_meta.json (no model calls).
     """
 
     llm_config = config["llm"]
@@ -92,53 +116,57 @@ def export(config: dict) -> None:
     # The dataset's LLMs (SDCNL: Qwen only).
     for key in llm_config["models"]:
         settings = llm_config["model_settings"][key]
-        prefix = llm_config["answer_prefix"] if key in llm_config["answer_prefix_models"] else ""
+        prefix = answer_prefix(llm_config, key)
         for entry in llm_config["run_plan"]:
             examples = planned_examples(config, data_dir, entry["conditions"])
             cache = AnswerCache(cache_dir / key / f"{METHOD}.jsonl.gz")
-            for prompt_id in entry["prompts"]:
+            for prompt_id in plan_prompts(settings, entry):
                 rows = answer_examples(
                     CachedAnswersOnly(),
-                    settings["name"],
+                    settings,
                     prompt_id,
                     examples,
                     llm_config,
                     cache,
-                    answer_prefix=prefix,
+                    prefix=prefix,
                 )
-                run_name = f"{key}_{METHOD}_{prompt_id}"
-                frame, counts = exclude_unparsed(prediction_frame(rows, examples, labels), pool_splits)
-                check_probabilities(frame[["prob_not_stress", "prob_stress"]].to_numpy(), run_name)
-                margin = frame["logit_stress"].to_numpy() - frame["logit_not_stress"].to_numpy()
-                assert not np.isnan(margin).any(), f"{run_name}: NaN log-odds"
+                for reading, reading_rows in readings(settings, rows).items():
+                    run_name = f"{key}_{METHOD}_{prompt_id}{reading}"
+                    frame, counts = exclude_unparsed(prediction_frame(reading_rows, examples, labels), pool_splits)
+                    check_probabilities(frame[["prob_not_stress", "prob_stress"]].to_numpy(), run_name)
+                    margin = frame["logit_stress"].to_numpy() - frame["logit_not_stress"].to_numpy()
+                    assert not np.isnan(margin).any(), f"{run_name}: NaN log-odds"
 
-                run_dir = runs_dir / run_name / f"seed_{prompt_id}"
-                run_dir.mkdir(parents=True, exist_ok=True)
-                save_predictions(frame, run_dir / "predictions.csv.gz")
+                    run_dir = runs_dir / run_name / f"seed_{prompt_id}"
+                    run_dir.mkdir(parents=True, exist_ok=True)
+                    save_predictions(frame, run_dir / "predictions.csv.gz")
 
-                pool_clean = frame[frame["split"].isin(pool_splits) & (frame["condition"] == "clean")]["prob_stress"]
-                save_json(
-                    {
-                        "dataset": config["data"]["name"],
-                        "model": run_name,
-                        "llm": key,
-                        "model_name": settings["name"],
-                        "revision": settings.get("revision"),
-                        "method": METHOD,
-                        "prompt": prompt_id,
-                        "seed": prompt_id,
-                        "answer_prefix": prefix,
-                        "conditions": sorted(set(frame["condition"]), key=config["conditions"].index),
-                        "n_rows": {split: int((frame["split"] == split).sum()) for split in splits},
-                        **counts,
-                        # Tie diagnostics (clean pool): share of distinct p(stress) values, exact 0 / 1.
-                        "distinct_score_share_clean": round(pool_clean.nunique() / len(pool_clean), 6),
-                        "exact_0_or_1_share_clean": round(float(pool_clean.isin([0.0, 1.0]).mean()), 6),
-                        "cache": str(cache.path),
-                        "commit": commit_hash(),
-                        "exported_at": timestamp(),
-                        "versions": library_versions(),
-                    },
-                    run_dir / "run_meta.json",
-                )
-                print(f"[{timestamp()}] {run_name}: {len(frame)} rows, {counts}", flush=True)
+                    pool_clean = frame[frame["split"].isin(pool_splits) & (frame["condition"] == "clean")][
+                        "prob_stress"
+                    ]
+                    save_json(
+                        {
+                            "dataset": config["data"]["name"],
+                            "model": run_name,
+                            "llm": key,
+                            "model_name": settings["name"],
+                            "revision": settings.get("revision"),
+                            "answered_by": answered_by(rows),
+                            "method": METHOD,
+                            "prompt": prompt_id,
+                            "seed": prompt_id,
+                            "answer_prefix": prefix,
+                            "conditions": sorted(set(frame["condition"]), key=config["conditions"].index),
+                            "n_rows": {split: int((frame["split"] == split).sum()) for split in splits},
+                            **counts,
+                            # Tie diagnostics (clean pool): share of distinct p(stress) values, exact 0 / 1.
+                            "distinct_score_share_clean": round(pool_clean.nunique() / len(pool_clean), 6),
+                            "exact_0_or_1_share_clean": round(float(pool_clean.isin([0.0, 1.0]).mean()), 6),
+                            "cache": str(cache.path),
+                            "commit": commit_hash(),
+                            "exported_at": timestamp(),
+                            "versions": library_versions(),
+                        },
+                        run_dir / "run_meta.json",
+                    )
+                    print(f"[{timestamp()}] {run_name}: {len(frame)} rows, {counts}", flush=True)

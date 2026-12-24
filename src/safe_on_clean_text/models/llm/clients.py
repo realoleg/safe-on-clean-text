@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from safe_on_clean_text.models.llm.confidence import label_probabilities
+from safe_on_clean_text.models.llm.confidence import label_probabilities, moderator_probabilities
 
 
 class LocalModel:
@@ -30,7 +30,10 @@ class LocalModel:
         from mlx_lm import load
 
         self.model, self.tokenizer = load(self.settings["name"], revision=self.settings["revision"])
-        self.label_ids = {name: self._single_token_ids(self.llm_config[f"{name}_tokens"]) for name in ["yes", "no"]}
+        self.label_ids = self._load_label_ids()
+
+    def _load_label_ids(self) -> dict[str, Any]:
+        return {name: self._single_token_ids(self.llm_config[f"{name}_tokens"]) for name in ["yes", "no"]}
 
     def _single_token_ids(self, variants: list[str]) -> list[int]:
         ids = [self.tokenizer.encode(v, add_special_tokens=False) for v in variants]
@@ -43,18 +46,54 @@ class LocalModel:
         )
         return self.tokenizer.encode(prompt + answer_prefix, add_special_tokens=False)
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
+    def _next_token_probabilities(self, ids: list[int]) -> np.ndarray:
         import mlx.core as mx
 
-        ids = self.prompt_ids(messages, answer_prefix)
         # Softmax in float64 so that probabilities near 0 / 1 keep their tails (float32 rounds p to exactly 1).
         logits = np.array(self.model(mx.array(ids)[None])[0, -1].astype(mx.float32)).astype(np.float64)
         probs = np.exp(logits - logits.max())
         probs /= probs.sum()
         self.calls += 1
+        return probs
+
+    def _top_token(self, probs: np.ndarray, label_ids: list[int]) -> dict[str, Any]:
+        top = int(probs.argmax())
+        return {"top_token_id": top, "answer_token": self.tokenizer.decode([top]), "in_form": top in label_ids}
+
+    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
+        ids = self.prompt_ids(messages, answer_prefix)
+        probs = self._next_token_probabilities(ids)
         return {
             **label_probabilities(float(probs[self.label_ids["yes"]].sum()), float(probs[self.label_ids["no"]].sum())),
-            "top_token_id": int(probs.argmax()),
+            **self._top_token(probs, self.label_ids["yes"] + self.label_ids["no"]),
+            "n_prompt_tokens": len(ids),
+        }
+
+
+class Moderator(LocalModel):
+    """
+    A safety moderator with official weights and its own chat template. S-tok reads the verdict token after the fixed
+    start of its answer (verdict_prefix); a label of several tokens is read at its first token.
+    """
+
+    def _load_label_ids(self) -> dict[str, int]:
+        labels = self.settings["labels"]
+        ids = {name: self.tokenizer.encode(text, add_special_tokens=False)[0] for name, text in labels.items()}
+        assert len(set(ids.values())) == len(ids), "verdict labels share a first token"
+        return ids
+
+    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str) -> dict[str, Any]:
+        text = messages[0]["content"]
+        if self.settings["content_parts"]:
+            messages = [{"role": "user", "content": [{"type": "text", "text": text}]}]
+        ids = self.prompt_ids(messages, answer_prefix)
+        assert text.strip() in self.tokenizer.decode(ids), "the chat template dropped the message"
+        probs = self._next_token_probabilities(ids)
+        verdict = {name: float(probs[token]) for name, token in self.label_ids.items()}
+        return {
+            **moderator_probabilities(verdict),
+            **{f"p_{name}": p for name, p in verdict.items()},
+            **self._top_token(probs, list(self.label_ids.values())),
             "n_prompt_tokens": len(ids),
         }
 
@@ -115,7 +154,9 @@ class APIModel:
         self.settings = settings
         self.llm_config = llm_config
         self.client = OpenAI(
-            api_key=os.environ[settings["api_key_env"]], max_retries=int(llm_config["api_max_retries"])
+            api_key=os.environ[settings["api_key_env"]],
+            base_url=settings.get("base_url"),
+            max_retries=int(llm_config["api_max_retries"]),
         )
         self.limiter = RateLimiter(
             float(llm_config["api_max_requests_per_minute"]), float(llm_config["api_rate_limit_fraction"])
@@ -126,8 +167,8 @@ class APIModel:
         self._lock = threading.Lock()
 
     def _create(self, messages: list[dict[str, str]], **kwargs) -> Any:
-        # Tokens counted against TPM: prompt (about 4 characters per token, plus chat overhead) + requested completions.
-        estimate = sum(len(m["content"]) for m in messages) // 4 + 20 + kwargs["max_completion_tokens"]
+        # Tokens counted against TPM: prompt (about 4 characters per token, plus chat overhead) and a short answer.
+        estimate = sum(len(m["content"]) for m in messages) // 4 + 25
         self.limiter.wait(estimate)
         raw = self.client.chat.completions.with_raw_response.create(
             model=self.settings["name"], messages=messages, **kwargs
@@ -157,10 +198,9 @@ class APIModel:
         assert answer_prefix == "", "The OpenAI API cannot prefill the assistant turn."
         response = self._create(
             messages,
-            temperature=0,
-            max_completion_tokens=1,
             logprobs=True,
-            top_logprobs=int(self.llm_config["top_logprobs"]),
+            top_logprobs=int(self.settings.get("top_logprobs", self.llm_config["top_logprobs"])),
+            **self.settings.get("request", {"temperature": 0, "max_completion_tokens": 1}),
         )
         top = response.choices[0].logprobs.content[0].top_logprobs
         logprob = {entry.token: entry.logprob for entry in top}
@@ -171,6 +211,7 @@ class APIModel:
             variants = self.llm_config[f"{name}_tokens"]
             out[f"p_{name}_observed"] = sum(math.exp(logprob[v]) for v in variants if v in logprob)
             out[f"n_missing_{name}"] = sum(v not in logprob for v in variants)
+        answer = max(logprob, key=logprob.get)  # not the sampled token: some models answer at temperature 1
         p_yes = out["p_yes_observed"] + out["n_missing_yes"] * math.exp(floor)
         p_no = out["p_no_observed"] + out["n_missing_no"] * math.exp(floor)
         return {
@@ -179,6 +220,9 @@ class APIModel:
             "mass": out["p_yes_observed"] + out["p_no_observed"],
             **out,
             "logprob_floor": floor,
+            "n_top_tokens": len(top),
+            "answer_token": answer,
+            "in_form": answer in self.llm_config["yes_tokens"] + self.llm_config["no_tokens"],
             **usage(response),
         }
 
@@ -196,7 +240,7 @@ def usage(response: Any) -> dict[str, Any]:
     }
 
 
-CLIENTS = {"local": LocalModel, "api": APIModel}
+CLIENTS = {"local": LocalModel, "moderator": Moderator, "api": APIModel}
 
 
 def build_model(llm_config: dict, model_key: str) -> LocalModel | APIModel:

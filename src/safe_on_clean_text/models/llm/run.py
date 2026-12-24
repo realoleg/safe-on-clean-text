@@ -13,7 +13,7 @@ from safe_on_clean_text.degradations import load_condition_texts, select_conditi
 from safe_on_clean_text.models.llm.cache import AnswerCache, cache_key, drop_rows_written_since
 from safe_on_clean_text.models.llm.clients import APIModel, LocalModel, api_cost, build_model
 from safe_on_clean_text.models.llm.confidence import METHOD, generation_settings
-from safe_on_clean_text.models.llm.prompts import build_messages
+from safe_on_clean_text.models.llm.prompts import answer_prefix, build_messages, plan_prompts
 from safe_on_clean_text.models.metal_guard import run_guarded
 from safe_on_clean_text.provenance import timestamp
 
@@ -75,25 +75,24 @@ def answer_run_plan(config: dict, model_key: str) -> None:
     settings = llm_config["model_settings"][model_key]
     model = build_model(llm_config, model_key)
     workers = int(llm_config["api_workers"]) if settings["client"] == "api" else 1
-    prefix = llm_config["answer_prefix"] if model_key in llm_config["answer_prefix_models"] else ""
 
     summaries = []
     for entry in llm_config["run_plan"]:
         examples = planned_examples(config, data_dir, entry["conditions"])
         cache = AnswerCache(cache_dir / f"{METHOD}.jsonl.gz")
-        for prompt_id in entry["prompts"]:
+        for prompt_id in plan_prompts(settings, entry):
             rows: list[dict[str, Any]] = []
             start = time.perf_counter()
             for offset in range(0, len(examples), CHUNK):
                 calls_before = model.calls
                 rows += answer_examples(
                     model,
-                    settings["name"],
+                    settings,
                     prompt_id,
                     examples[offset : offset + CHUNK],
                     llm_config,
                     cache,
-                    answer_prefix=prefix,
+                    prefix=answer_prefix(llm_config, model_key),
                     workers=workers,
                 )
                 print(
@@ -123,17 +122,17 @@ def run_model(config_path: str, model: str, worker: bool = False) -> None:
     """
 
     config = load_config(config_path)
-    check_models(config, [model])
+    check_models([model], config["llm"]["models"])
     if worker or not local_models(config, [model]):
         answer_run_plan(config, model)
     else:
         run_as_worker(config, [model], ["run", "--config", config_path, "--model", model])
 
 
-def check_models(config: dict, models: list[str]) -> None:
-    unknown = [model for model in models if model not in config["llm"]["models"]]
+def check_models(models: list[str], known: list[str]) -> None:
+    unknown = [model for model in models if model not in known]
     if unknown:
-        raise SystemExit(f"{unknown} not among this dataset's LLMs (llm.models: {config['llm']['models']})")
+        raise SystemExit(f"{unknown} not among this dataset's LLMs {known}")
 
 
 def local_models(config: dict, models: list[str]) -> list[str]:
@@ -159,12 +158,12 @@ def run_as_worker(config: dict, models: list[str], llm_command: list[str]) -> No
 
 def answer_examples(
     model: LocalModel | APIModel,
-    model_name: str,
+    settings: dict,
     prompt_id: str,
     examples: list[tuple[Any, str, str, str]],
     llm_config: dict,
     cache: AnswerCache,
-    answer_prefix: str = "",
+    prefix: str = "",
     workers: int = 1,
 ) -> list[dict[str, Any]]:
     """
@@ -173,23 +172,23 @@ def answer_examples(
     workers > 1 answers in parallel threads (API models only).
     """
 
-    settings = generation_settings(llm_config, answer_prefix)
+    key_settings = generation_settings(llm_config, settings, prefix)
 
     def answer(example: tuple[Any, str, str, str]) -> dict[str, Any]:
         example_id, split_name, condition, text = example
         messages = build_messages(llm_config, prompt_id, text)
-        key = cache_key(model_name, METHOD, messages, settings)
+        key = cache_key(settings["name"], METHOD, messages, key_settings)
         row = cache.get(key)
         if row is None:
             start = time.perf_counter()
-            result = model.s_tok(messages, answer_prefix)
+            result = model.s_tok(messages, prefix)
             row = {
                 "key": key,
                 "id": example_id,
                 "split": split_name,
                 "condition": condition,
                 "prompt": prompt_id,
-                "answer_prefix": answer_prefix,
+                "answer_prefix": prefix,
                 **result,
                 "seconds": round(time.perf_counter() - start, 4),
                 "written_at": round(time.time(), 3),

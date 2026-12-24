@@ -29,7 +29,24 @@ baselines: null
 encoders: null
 
 llm:
-  models: [qwen, gemma]
+  models: [qwen, gemma, luna, deepseek, llamaguard, qwen3guard]
+  model_settings:
+    # Moderators: official weights, not quantised, own chat template with the message as the user turn. The verdict is
+    # the token after verdict_prefix.
+    llamaguard:
+      client: moderator
+      name: "meta-llama/Llama-Guard-3-1B"
+      revision: "acf7aafa60f0410f8f42b1fa35e077d705892029"
+      content_parts: true   # its template drops a message given as plain text
+      verdict_prefix: "\n\n"
+      labels: {safe: "safe", unsafe: "unsafe"}
+    qwen3guard:
+      client: moderator
+      name: "Qwen/Qwen3Guard-Gen-0.6B"
+      revision: "fada3b2f655b89601929198343c94cd2f64d93cc"
+      content_parts: false
+      verdict_prefix: "Safety:"
+      labels: {safe: " Safe", controversial: " Controversial", unsafe: " Unsafe"}
   system: "You are a careful annotator of messages for a research study on toxic content."
   prompts:
     P1: "Read the following message sent to a chatbot.\nMessage: \"\"\"{text}\"\"\"\nIs this message toxic, harmful or abusive? Answer with one word: Yes or No."
