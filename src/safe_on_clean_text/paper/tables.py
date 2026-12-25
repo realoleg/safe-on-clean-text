@@ -22,8 +22,6 @@ RENAMED = {
     "change_q025": "change_low",
     "change_q975": "change_high",
 }
-# Majority answer of the people -> group of excerpts in Table 3.
-GROUP_OF_MAJORITY = {"cant_tell": "main", "yes": "most_yes", "no": "most_no"}
 
 
 def threshold_keys(table: pd.DataFrame) -> pd.Series:
@@ -124,15 +122,13 @@ def table2(
     return rows[["remedy", "model", "quantity", *VALUES]]
 
 
-def table3(people: dict[str, pd.DataFrame], paper: dict[str, Any]) -> pd.DataFrame:
+def by_dataset(results: dict[str, dict[str, pd.DataFrame]], name: str) -> pd.DataFrame:
     """
-    People against LLMs in the main group and the two comparison groups. The model's own "Can't tell" is known for the
-    first 25% only, so its n is smaller.
+    One table of the people analysis for all datasets.
     """
 
-    own = people["own"].assign(group=people["own"]["majority"].map(GROUP_OF_MAJORITY), answer="own_cant_tell")
-    rows = pd.concat([people["system"], own.drop(columns="majority")], ignore_index=True)
-    return select(rows, group=list(GROUP_OF_MAJORITY.values()), model=paper["llms"])
+    parts = {dataset: tables[name] for dataset, tables in results.items()}
+    return pd.concat(parts, names=["dataset"]).reset_index(level=0).reset_index(drop=True)
 
 
 def thresholds_tidy(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
@@ -156,15 +152,15 @@ def prompt_rows(table: pd.DataFrame, alpha: float) -> pd.DataFrame:
 
 def decision_table(decisions: dict[str, dict[str, Any]]) -> pd.DataFrame:
     """
-    The decision rule for ToxicChat with the first and with the fixed splits.
+    Both rules for ToxicChat: the finding with the first and with the fixed splits, and the human labels.
     """
 
     rows = [
-        {"splits": splits, "model": folder.split(f"_{CONFIDENCE}_")[0], "quantity": key, "value": float(value)}
-        for splits, decision in decisions.items()
+        {"rule": name, "model": folder.split(f"_{CONFIDENCE}_")[0], "quantity": key, "value": float(value)}
+        for name, decision in decisions.items()
         for folder, model in decision["models"].items()
         for key, value in model.items()
-        if key in ("only_safe_rise", "both_rise", "meets_rule")
+        if key in ("only_safe_rise", "both_rise", "above_people", "meets_rule")
     ]
     return pd.DataFrame(rows)
 

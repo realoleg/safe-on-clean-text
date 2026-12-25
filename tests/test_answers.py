@@ -16,6 +16,7 @@ from safe_on_clean_text.evaluation.answers import (
     subgroup_replicates,
 )
 from safe_on_clean_text.evaluation.resplits import make_replicates
+from safe_on_clean_text.evaluation.strict_thresholds import leaving_share
 
 RULE = load_config(str(REPO / "configs/toxicchat.yaml"))["decision_rule"]
 CONDITIONS = ["clean", "head_25"]
@@ -166,3 +167,19 @@ def test_auroc_allows_infinite_scores():
     frame = pd.DataFrame({"label": [0, 0, 1, 1], "score_0": [-np.inf, 0.0, 0.0, np.inf]})
     out = auroc_by_resplit({"clean": frame}, [(np.array([]), np.arange(4))])
     assert out["auroc"].item() == pytest.approx(3.5 / 4)
+
+
+def test_share_of_changes_that_leave_the_queue():
+    # Whole texts: risk scores 0-9 for both classes, so the risk threshold keeps the risk scores 1-9 of the calibration
+    # half. Cut: two texts fall below it and one rises above it.
+    label = np.repeat([1, 0], 10)
+    whole = np.tile(np.arange(10.0), 2)
+    cut = whole.copy()
+    cut[[5, 6]], cut[10] = -5.0, 5.0
+    frames = {
+        name: pd.DataFrame({"label": label, "score_0": score, "score_1": -score})
+        for name, score in [("clean", whole), ("head_25", cut)]
+    }
+    everything = np.arange(20)
+    leaving = leaving_share(frames, [(everything, everything)], "head_25", 0.2)
+    assert leaving["leaves_queue"].tolist() == [2 / 3]

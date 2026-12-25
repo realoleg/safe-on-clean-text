@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import pandas as pd
 
-from safe_on_clean_text.evaluation.answers import run_paths, summary_table
+from safe_on_clean_text.conformal.methods import predict_sets
+from safe_on_clean_text.conformal.scores import RISK_CLASS
+from safe_on_clean_text.evaluation.aggregation import aggregate
+from safe_on_clean_text.evaluation.answers import RUN_KEYS, Replicates, run_paths, summary_table
 from safe_on_clean_text.evaluation.prompts import queue_metrics
 from safe_on_clean_text.evaluation.resplits import load_pool, make_replicates, pool_frames
 
@@ -18,13 +21,31 @@ def queue_ratios(metrics: pd.DataFrame) -> pd.DataFrame:
     return metrics.drop(columns=["sensitivity", "queue_per_1000"]).assign(queue_ratio=ratio)
 
 
+def leaving_share(frames: dict[str, pd.DataFrame], replicates: Replicates, cut: str, alpha: float) -> pd.DataFrame:
+    """
+    Among the test texts that are in the queue only whole or only cut, the share that leaves it when the text is cut, for
+    every resplit. Thresholds from whole texts (M1).
+    """
+
+    rows = []
+    for replicate, (calibration, test) in enumerate(replicates):
+        source = frames["clean"].iloc[calibration]
+        whole, short = (
+            predict_sets(source, frames[condition].iloc[test], "M1", alpha)[0][:, RISK_CLASS]
+            for condition in ("clean", cut)
+        )
+        rows.append(("", replicate, cut, "M1", alpha, (whole & ~short).sum() / (whole != short).sum()))
+    return pd.DataFrame(rows, columns=[*RUN_KEYS, "leaves_queue"])
+
+
 def threshold_table(
     config: dict, runs: dict[str, str], cut: str, alphas: list[float], alpha: float, n_replicates: int | None = None
 ) -> pd.DataFrame:
     """
     Sensitivity and queue on whole and cut texts for thresholds from whole texts (M1) at every level of alphas, next to
-    calibration on the same cut (M3) at alpha; at alpha also the queue as a multiple of the whole-text queue. Every rule
-    is one cut-off on the same risk score, so all of them lie on one curve of sensitivity against queue.
+    calibration on the same cut (M3) at alpha; at alpha also the queue as a multiple of the whole-text queue, and the
+    share of `leaving_share`. Every rule is one cut-off on the same risk score, so all of them lie on one curve of
+    sensitivity against queue.
     """
 
     evaluation = config["evaluation"]
@@ -40,4 +61,6 @@ def threshold_table(
         ratios = queue_ratios(pd.concat([whole[whole["alpha"] == alpha], same], ignore_index=True))
         metrics = pd.concat([whole, same], ignore_index=True)
         tables += [summary_table(part).assign(model=model) for part in (metrics, ratios)]
+        leaving = leaving_share(frames, replicates, cut, alpha)
+        tables.append(aggregate(leaving, ["condition", "method", "alpha"]).assign(model=model))
     return pd.concat(tables, ignore_index=True)

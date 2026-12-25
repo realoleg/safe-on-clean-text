@@ -4,7 +4,9 @@ datasets:
   toxicchat: "configs/toxicchat.yaml"
   sdcnl: "configs/sdcnl.yaml"
 output_dir: "results/paper"
-human_labels: "data/annotations/dreaddit_visibility.csv"
+human_labels:
+  dreaddit: "data/annotations/dreaddit_visibility.csv"
+  toxicchat: "data/annotations/toxicchat_visibility.csv"
 # The decision with the first splits, whose code is gone.
 old_decision: "results/toxicchat/old_splits/decision.json"
 
@@ -12,12 +14,16 @@ alpha: 0.1
 cut: head_25
 # Levels 80, 90, 95, 97 and 99%.
 threshold_alphas: [0.2, 0.1, 0.05, 0.03, 0.01]
-bootstrap_draws: 1000   # agreement of the raters
+bootstrap_draws: 1000   # people: agreement, and the gap to the models
 workers: 4
 
 llms: [qwen, gemma, gpt, deepseek]
 trained: [tfidf_logreg, distilbert, roberta, mentalroberta]
-moderators: [llamaguard, qwen3guard, qwen3guard_loose]
+# Model: run folder.
+moderators:
+  llamaguard: llamaguard_s_tok_template
+  qwen3guard: qwen3guard_s_tok_template
+  qwen3guard_loose: qwen3guard_s_tok_template_loose
 
 # Names a reader sees, the same in every table and figure.
 names:
@@ -55,6 +61,7 @@ names:
   typo_05: "typos in 5% of letters"
   typo_10: "typos in 10% of letters"
   fragments: "fragments"
+  fragments_whole: "fragments, their whole texts"
   risk: "risk"
   safe: "other"
   all: "all"
@@ -66,31 +73,24 @@ names:
   empty: "empty"
   sensitivity: "sensitivity"
   queue_per_1000: "queue per 1,000"
+  leaves_queue: "share of the changes that leave the queue"
   queue_ratio: "queue as a multiple of the whole-text queue"
   auroc: "AUROC"
   yes: "yes"
   no: "no"
   cant_tell: "can't tell"
-  split: "no majority"
-  own_cant_tell: "model's own can't tell"
-  majority: "majority"
+  people: "mean of the raters"
   rater_a: "rater A"
   rater_b: "rater B"
   rater_c: "rater C"
   three_answers: "three answers"
   yes_or_not: "yes against the rest"
-  main: "most can't tell"
-  most_yes: "most see stress"
-  most_no: "most see no stress"
-  without_a: "B and C can't tell"
-  without_b: "A and C can't tell"
-  a_or_c: "A or C can't tell"
-  main_head_25: "most can't tell, first 25%"
-  main_tail_25: "most can't tell, last 25%"
-  main_risk: "most can't tell, labelled stress"
-  main_safe: "most can't tell, labelled not stress"
-  old_splits: "first splits"
-  new_splits: "fixed splits"
+  nobody_no: "no rater says no"
+  most_cant_tell: "most raters can't tell"
+  old_splits: "finding, first splits"
+  new_splits: "finding, fixed splits"
+  human_labels: "human labels"
+  above_people: "only safe minus the raters' mean no"
   median_change: "median change of P(Yes)"
   p95_change: "95th percentile of the change"
   share_changed_sides: "share that changes sides"

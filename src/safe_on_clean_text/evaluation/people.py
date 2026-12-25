@@ -7,22 +7,14 @@ import pandas as pd
 
 from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.metrics import triage_frame
-from safe_on_clean_text.evaluation.answers import ANSWERS, CLASSES, run_paths
-from safe_on_clean_text.evaluation.prompts import unsure_first
+from safe_on_clean_text.conformal.scores import RISK_CLASS
+from safe_on_clean_text.evaluation.answers import ANSWERS, CLASSES, FLOAT_ERROR, run_paths
 from safe_on_clean_text.evaluation.resplits import load_pool, pool_frames
 
 RATERS = ["rater_a", "rater_b", "rater_c"]
 CHOICES = ["yes", "no", "cant_tell"]
-
-
-def majority(answers: pd.DataFrame) -> pd.Series:
-    """
-    The answer at least two of the three raters gave, or "split".
-    """
-
-    counts = np.column_stack([(answers == choice).sum(axis="columns") for choice in CHOICES])
-    names = np.array(CHOICES)[counts.argmax(axis=1)]
-    return pd.Series(np.where(counts.max(axis=1) >= 2, names, "split"), index=answers.index)
+# What an answer of the system says in the words of the raters. An empty set says nothing and stays on its own.
+CHOICE_OF_ANSWER = {"only_risk": "yes", "only_safe": "no", "both": "cant_tell", "empty": "empty"}
 
 
 def load_labels(path: Path, pool: pd.DataFrame) -> pd.DataFrame:
@@ -31,42 +23,39 @@ def load_labels(path: Path, pool: pd.DataFrame) -> pd.DataFrame:
     887e64 must not become a number.
     """
 
-    labels = pd.read_csv(path, dtype=str)
-    labels["id"], labels["label"] = labels["dreaddit_id"].astype(int), labels["label"].astype(int)
+    labels = pd.read_csv(path, dtype=str).rename(columns={"dreaddit_id": "id"})
+    labels["id"], labels["label"] = labels["id"].astype(int), labels["label"].astype(int)
     known = pool.set_index("id")["label"].reindex(labels["id"]).to_numpy()
     if not np.array_equal(known, labels["label"].to_numpy()):
         raise ValueError(f"{path}: ids or labels that are not in the pool")
-    if not labels[RATERS].isin(CHOICES).all(axis=None) or not majority(labels[RATERS]).equals(labels["majority"]):
-        raise ValueError(f"{path}: unknown answers, or a majority that does not follow from the raters")
+    if not labels[RATERS].isin(CHOICES).all(axis=None):
+        raise ValueError(f"{path}: unknown answers")
     return labels
 
 
-def excerpt_groups(labels: pd.DataFrame) -> dict[str, pd.Series]:
+def rater_answers(labels: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """
-    Groups of fragments the systems are compared on. "main": most raters can't tell.
+    One 0/1 column per choice for every rater, and "people": the mean of the three raters, each with the same weight.
+    """
+
+    raters = {rater: pd.DataFrame({choice: labels[rater] == choice for choice in CHOICES}) * 1.0 for rater in RATERS}
+    return {"people": sum(raters.values()) / len(raters)} | raters
+
+
+def text_groups(labels: pd.DataFrame) -> dict[str, pd.Series]:
+    """
+    Whole texts, fragments, and each cut on its own if a dataset has more than one.
     """
 
     cut = labels["condition"] != "clean"
-    most = {choice: cut & (labels["majority"] == choice) for choice in CHOICES}
-    a, b, c = (labels[rater] == "cant_tell" for rater in RATERS)
-    main = most["cant_tell"]
-    return {
-        "main": main,
-        "most_yes": most["yes"],
-        "most_no": most["no"],
-        "without_a": cut & b & c,
-        "without_b": cut & a & c,
-        "a_or_c": cut & (a | c),
-        "main_head_25": main & (labels["condition"] == "head_25"),
-        "main_tail_25": main & (labels["condition"] == "tail_25"),
-        "main_risk": main & (labels["label"] == 1),
-        "main_safe": main & (labels["label"] == 0),
-    }
+    cuts = labels.loc[cut, "condition"].unique()
+    each = {name: labels["condition"] == name for name in cuts} if len(cuts) > 1 else {}
+    return {"clean": ~cut, "fragments": cut} | each
 
 
 def wilson_interval(count: float, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
     """
-    95% Wilson interval of a share. Counts averaged over seeds need not be whole numbers.
+    95% Wilson interval of a share. Counts averaged over seeds or raters need not be whole numbers.
     """
 
     share, spread = count / n, z**2 / n
@@ -114,30 +103,12 @@ def agreement(labels: pd.DataFrame, n_draws: int, seed: int) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["text", "answers", "value", "low", "high", "n"])
 
 
-def what_people_see(labels: pd.DataFrame) -> pd.DataFrame:
-    """
-    Answers of the majority and of each rater, for whole posts and fragments, by dataset label.
-    """
-
-    text = np.where(labels["condition"] == "clean", "clean", "fragments")
-    rows = []
-    for rater in ["majority", *RATERS]:
-        for (name, label), part in labels.groupby([text, "label"]):
-            for answer in [*CHOICES, *(["split"] if rater == "majority" else [])]:
-                count = int((part[rater] == answer).sum())
-                rows.append(
-                    {"rater": rater, "text": name, "label": CLASSES[label], "answer": answer}
-                    | share_row(count, len(part))
-                )
-    return pd.DataFrame(rows)
-
-
 def answers_without_own_post(
     frames: dict[str, pd.DataFrame], pool: pd.DataFrame, labels: pd.DataFrame, alpha: float
 ) -> pd.DataFrame:
     """
-    The four answers (0 or 1) of a system to every excerpt. The thresholds come from the whole posts of the pool, without
-    any text of the same post.
+    The answers (0 or 1) of a system to every excerpt, in the words of the raters. The thresholds come from the whole texts
+    of the pool, without any text of the same group (post or message template).
     """
 
     position = pd.Series(pool.index, index=pool["id"])
@@ -149,44 +120,92 @@ def answers_without_own_post(
         sets, _ = predict_sets(frames["clean"][group != group[k]], test, "M1", alpha)
         rows.append(triage_frame(sets, test["label"].to_numpy()))
     indicators = pd.concat(rows, ignore_index=True)
-    return pd.DataFrame({answer: indicators[name] for answer, name in ANSWERS.items()})
+    return pd.DataFrame({CHOICE_OF_ANSWER[answer]: indicators[name] for answer, name in ANSWERS.items()})
+
+
+def answer_shares(who: str, answers: pd.DataFrame, labels: pd.DataFrame, texts: dict[str, pd.Series]) -> list[dict]:
+    """
+    Share of every answer by text and dataset label.
+    """
+
+    return [
+        {"who": who, "text": text, "class": name, "answer": answer}
+        | share_row(float(answers.loc[members & (labels["label"] == label), answer].sum()), int(n))
+        for text, members in texts.items()
+        for label, name in CLASSES.items()
+        if (n := (members & (labels["label"] == label)).sum())
+        for answer in answers
+    ]
 
 
 def people_tables(
-    config: dict, labels_path: Path, runs: dict[str, str], unsure_runs: dict[str, str], alpha: float, n_draws: int
+    config: dict, labels_path: Path, runs: dict[str, str], alpha: float, n_draws: int
 ) -> dict[str, pd.DataFrame]:
     """
-    People against models. runs, unsure_runs: model -> run folder with the main prompt and with "Can't tell".
-    system: the four answers in every group of `excerpt_groups`, averaged over seeds. own: how often "Can't tell" is the
-    model's own most likely answer to the first 25% of a post, by majority answer of the people.
+    People against models on one dataset. runs: model -> run folder. Answers of a system are averaged over its seeds.
+    single: every answer to every excerpt, for the runs with one seed.
+    answers: share of every answer, by rater or model, text and dataset label. "fragments_whole" is the system on the whole
+    versions of the fragments; people read other whole texts.
+    gaps: on fragments of risk texts, the share a system calls safe minus the share the raters call "no" (their mean and
+    each rater), with a 95% bootstrap interval over texts.
+    quiet: how many risk fragments a system calls safe among those no rater called "no", and among those most raters
+    could not tell.
     """
 
     pool = load_pool(config)
     labels = load_labels(labels_path, pool)
-    groups = excerpt_groups(labels)
-    conditions = list(labels["condition"].unique())
+    texts = text_groups(labels)
+    people = rater_answers(labels)
+    risk = labels["label"] == RISK_CLASS
+    rng = np.random.default_rng(int(config["seed"]))
+    fragments = {text: np.flatnonzero(risk & members) for text, members in texts.items() if text != "clean"}
+    draws = {text: rng.choice(places, size=(n_draws, len(places))) for text, places in fragments.items()}
+    quiet_groups = {"nobody_no": people["people"]["no"] == 0, "most_cant_tell": people["people"]["cant_tell"] > 0.5}
 
-    system, own = [], []
+    answers = [row for who, frame in people.items() for row in answer_shares(who, frame, labels, texts)]
+    single, gaps, quiet = labels[["item", "id", "label", "condition", *RATERS]].copy(), [], []
     for model, folder in runs.items():
-        by_seed = [
-            answers_without_own_post(pool_frames(pd.read_csv(path), pool, conditions), pool, labels, alpha)
-            for path in run_paths(config, folder)
-        ]
-        answers = sum(by_seed) / len(by_seed)
-        for group, members in groups.items():
-            for answer in ANSWERS:
-                count = float(answers.loc[members, answer].sum())
-                system.append({"group": group, "model": model, "answer": answer} | share_row(count, int(members.sum())))
-    for model, folder in unsure_runs.items():
-        (path,) = run_paths(config, folder)
-        frame = pool_frames(pd.read_csv(path), pool, ["head_25"])["head_25"]
-        unsure = pd.Series(unsure_first(frame), index=frame["id"])
-        for choice in [*CHOICES, "split"]:
-            ids = labels.loc[(labels["condition"] == "head_25") & (labels["majority"] == choice), "id"]
-            own.append({"majority": choice, "model": model} | share_row(int(unsure[ids].sum()), len(ids)))
+        cut, whole = [], []
+        for path in run_paths(config, folder):
+            frames = pool_frames(pd.read_csv(path), pool, list(labels["condition"].unique()))
+            cut.append(answers_without_own_post(frames, pool, labels, alpha))
+            whole.append(answers_without_own_post(frames, pool, labels.assign(condition="clean"), alpha))
+        if len(cut) == 1:
+            single[model] = cut[0].idxmax(axis="columns")
+        system, system_whole = sum(cut) / len(cut), sum(whole) / len(whole)
+        answers += answer_shares(model, system, labels, texts)
+        answers += answer_shares(model, system_whole, labels, {"fragments_whole": texts["fragments"]})
+        for text, places in fragments.items():
+            for who, frame in people.items():
+                gap = (system["no"] - frame["no"]).to_numpy()
+                low, high = np.percentile(gap[draws[text]].mean(axis=1), [2.5, 97.5])
+                gaps.append((text, model, who, gap[places].mean(), low, high, len(places)))
+        for group, members in quiet_groups.items():
+            chosen = members & risk & texts["fragments"]
+            row = share_row(float(system.loc[chosen, "no"].sum()), int(chosen.sum()))
+            quiet.append({"group": group, "model": model} | row)
     return {
-        "people": what_people_see(labels),
-        "system": pd.DataFrame(system),
-        "own": pd.DataFrame(own),
+        "single": single,
+        "answers": pd.DataFrame(answers),
+        "gaps": pd.DataFrame(gaps, columns=["text", "model", "against", "value", "low", "high", "n"]),
+        "quiet": pd.DataFrame(quiet),
         "agreement": agreement(labels, n_draws, int(config["seed"])),
     }
+
+
+def decide_people(gaps: pd.DataFrame, rule: dict) -> dict:
+    """
+    The rule "Human labels on ToxicChat" of docs/decision_rule.md: a model meets it if it calls at least min_above_people
+    more fragments safe than the raters do on average. The finding holds if at least min_models meet it.
+    """
+
+    rows = gaps[(gaps["text"] == "fragments") & (gaps["against"] == "people")].set_index("model")["value"]
+    models = {
+        model: {
+            "above_people": float(rows[model]),
+            "meets_rule": bool(rows[model] >= rule["min_above_people"] - FLOAT_ERROR),
+        }
+        for model in rule["models"]
+    }
+    n_met = sum(model["meets_rule"] for model in models.values())
+    return {"holds": n_met >= rule["min_models"], "models_met": n_met, "models": models}

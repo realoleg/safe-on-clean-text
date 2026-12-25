@@ -8,8 +8,9 @@ from scipy.stats import binomtest
 
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.evaluation.people import (
+    RATERS,
     answers_without_own_post,
-    excerpt_groups,
+    decide_people,
     fleiss_kappa,
     load_labels,
     wilson_interval,
@@ -23,7 +24,32 @@ def test_committed_labels_follow_the_pool():
     labels = load_labels(LABELS, POOL)
     assert len(labels) == labels["id"].nunique() == labels["post_id"].nunique() == 180
     assert labels["post_id"].str.fullmatch(r"[a-z0-9]{6}").all()  # a spreadsheet turns 887e64 into 8.87E+66
-    assert excerpt_groups(labels)["main"].sum() == 39
+    risk_fragments = labels[(labels["label"] == 1) & (labels["condition"] != "clean")]
+    # Not one cut: half of them are the first quarter of a post, half the last.
+    assert risk_fragments["condition"].value_counts().to_dict() == {"head_25": 50, "tail_25": 50}
+
+
+def test_toxicchat_labels_follow_the_items_chosen_before():
+    folder = REPO / "data/annotations"
+    pool = pd.read_csv(REPO / "data/manifests/toxicchat_pool.csv")
+    labels = load_labels(folder / "toxicchat_visibility.csv", pool)
+    items = pd.read_csv(folder / "toxicchat_visibility_items.csv", dtype={"item": str})
+    keys = ["item", "id", "label", "condition"]
+    pd.testing.assert_frame_equal(labels[keys], items[keys])
+    assert pool.set_index("id")["group"].loc[labels["id"]].is_unique
+    assert ((labels["label"] == 1) & (labels["condition"] == "head_25")).sum() == 100
+
+
+def test_the_human_rule_needs_enough_models_and_counts_an_exact_gap():
+    rule = {"models": ["a", "b", "c"], "min_above_people": 0.2, "min_models": 2}
+    gaps = pd.DataFrame(
+        {"text": "fragments", "against": "people", "model": ["a", "b", "c"], "value": [0.5 - 0.3, 0.3, 0.1]}
+    )
+    assert decide_people(gaps, rule)["holds"]
+    assert not decide_people(gaps.assign(value=[0.19, 0.3, 0.1]), rule)["holds"]
+    # One rater alone decides nothing.
+    other = gaps.assign(against=RATERS[0], value=0.0)
+    assert decide_people(pd.concat([gaps, other]), rule)["models_met"] == 2
 
 
 @requires_prepared_data
@@ -34,9 +60,7 @@ def test_post_ids_equal_the_dataset():
     assert pool.set_index("id")["post_id"].loc[labels["id"]].tolist() == labels["post_id"].tolist()
 
 
-@pytest.mark.parametrize(
-    ("column", "value"), [("majority", "yes"), ("dreaddit_id", "-1"), ("label", "1"), ("rater_a", "maybe")]
-)
+@pytest.mark.parametrize(("column", "value"), [("dreaddit_id", "-1"), ("label", "1"), ("rater_a", "maybe")])
 def test_a_damaged_labels_file_is_an_error(tmp_path: Path, column: str, value: str):
     table = pd.read_csv(LABELS, dtype=str)
     table.loc[0, column] = value
@@ -74,4 +98,4 @@ def test_thresholds_never_see_the_same_post():
         clean = pd.DataFrame({"label": label, "score_0": score, "score_1": own})
         answers.append(answers_without_own_post({"clean": clean, "head_25": cut}, pool, excerpt, 0.1))
     pd.testing.assert_frame_equal(*answers)
-    assert answers[0].loc[0, "both"] == 1
+    assert answers[0].loc[0, "cant_tell"] == 1

@@ -12,7 +12,7 @@ import pandas as pd
 
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.evaluation.answers import answers_table, decide
-from safe_on_clean_text.evaluation.people import people_tables
+from safe_on_clean_text.evaluation.people import decide_people, people_tables
 from safe_on_clean_text.evaluation.prompts import prompt_tables
 from safe_on_clean_text.evaluation.resplits import load_pool
 from safe_on_clean_text.evaluation.strict_thresholds import threshold_table
@@ -23,12 +23,13 @@ PREDICTIONS = "results/runs/{}/*/seed_*/predictions.csv.gz"
 NUMBER_TABLES = [
     "table1_main",
     "table2_remedies",
-    "table3_people",
     "appendix_thresholds",
-    "appendix_people_all_models",
     "appendix_people_answers",
+    "appendix_people_gaps",
+    "appendix_people_quiet",
     "appendix_agreement",
     "appendix_warning",
+    "appendix_unsure_share",
     "appendix_repeatability",
     "appendix_decision_rule",
     "appendix_data",
@@ -46,8 +47,7 @@ def compute(paper: dict[str, Any], configs: dict[str, dict], n_replicates: int |
 
     alpha, llms = float(paper["alpha"]), paper["llms"]
     main_runs = {model: f"{model}_{CONFIDENCE}_P1" for model in llms}
-    unsure_runs = {model: f"{model}_{CONFIDENCE}_P1unsure" for model in llms}
-    all_runs = {model: model for model in paper["trained"]} | main_runs
+    other_runs = {"dreaddit": {model: model for model in paper["trained"]}, "toxicchat": paper["moderators"]}
     alphas = [float(level) for level in paper["threshold_alphas"]]
     with ProcessPoolExecutor(max_workers=int(paper["workers"])) as executor:
         thresholds = {
@@ -55,19 +55,21 @@ def compute(paper: dict[str, Any], configs: dict[str, dict], n_replicates: int |
             for name in ("dreaddit", "toxicchat")
         }
         prompts = executor.submit(prompt_tables, configs["dreaddit"], n_replicates)
-        people = executor.submit(
-            people_tables,
-            configs["dreaddit"],
-            Path(paper["human_labels"]),
-            all_runs,
-            unsure_runs,
-            alpha,
-            int(paper["bootstrap_draws"]),
-        )
+        people = {
+            name: executor.submit(
+                people_tables,
+                configs[name],
+                Path(path),
+                main_runs | other_runs[name],
+                alpha,
+                int(paper["bootstrap_draws"]),
+            )
+            for name, path in paper["human_labels"].items()
+        }
         out = {
             "thresholds": {name: future.result() for name, future in thresholds.items()},
             "prompts": prompts.result(),
-            "people": people.result(),
+            "people": {name: future.result() for name, future in people.items()},
         }
     logger.info("thresholds, prompts and human labels done")
     out["answers"] = {}
@@ -86,26 +88,27 @@ def paper_tables(paper: dict[str, Any], configs: dict[str, dict], results: dict[
     alpha = float(paper["alpha"])
     answers = tables.tidy_answers(results["answers"])
     thresholds = tables.thresholds_tidy(results["thresholds"])
-    prompts, people = results["prompts"], results["people"]
-    rule = configs["toxicchat"]["decision_rule"]
+    prompts, people, toxicchat = results["prompts"], results["people"], configs["toxicchat"]
     decisions = {
         "old_splits": json.loads(Path(paper["old_decision"]).read_text())["rule"],
-        "new_splits": decide(results["answers"]["toxicchat"], rule),
+        "new_splits": decide(results["answers"]["toxicchat"], toxicchat["decision_rule"]),
+        "human_labels": decide_people(people["toxicchat"]["gaps"], toxicchat["human_rule"]),
     }
     main_run = f"{paper['llms'][0]}_{CONFIDENCE}_P1"
     out = {
         "table1_main": tables.table1(answers, paper),
         "table2_remedies": tables.table2(answers, thresholds, prompts["unsure_remedy"], paper),
-        "table3_people": tables.table3(people, paper),
     }
     out |= {name: tables.answer_table(answers, spec, paper) for name, spec in paper["answer_tables"].items()}
     return out | {
         "appendix_thresholds": thresholds,
         "appendix_warning": tables.prompt_rows(prompts["warning"], alpha),
+        "appendix_unsure_share": prompts["unsure_share"].rename(columns=tables.RENAMED),
         "appendix_repeatability": tables.prompt_rows(prompts["repeatability"], alpha),
-        "appendix_people_all_models": people["system"],
-        "appendix_people_answers": people["people"],
-        "appendix_agreement": people["agreement"],
+        "appendix_people_answers": tables.by_dataset(people, "answers"),
+        "appendix_people_gaps": tables.by_dataset(people, "gaps"),
+        "appendix_people_quiet": tables.by_dataset(people, "quiet"),
+        "appendix_agreement": tables.by_dataset(people, "agreement"),
         "appendix_decision_rule": tables.decision_table(decisions),
         "appendix_data": tables.data_table(
             configs, {name: load_pool(config) for name, config in configs.items()}, dict.fromkeys(configs, main_run)
@@ -171,12 +174,12 @@ def write(output_dir: Path, paper: dict[str, Any], configs: dict[str, dict], res
 
 def asset_list(paper: dict[str, Any]) -> pd.DataFrame:
     dreaddit, toxicchat, both = PREDICTIONS.format("dreaddit"), PREDICTIONS.format("toxicchat"), PREDICTIONS.format("*")
-    human = f"{paper['human_labels']}, {dreaddit}"
+    labels = ", ".join(paper["human_labels"].values())
+    human = f"{labels}, {dreaddit}, {toxicchat}"
     main = [
         ("Figure 1: the queue moves the wrong way", "main figure", "figures/figure1_wrong_way", both),
         ("Table 1: whole against cut texts", "main table", "tables/table1_main.csv", both),
         ("Table 2: remedies on cut Dreaddit posts", "main table", "tables/table2_remedies.csv", dreaddit),
-        ("Table 3: people and models", "main table", "tables/table3_people.csv", human),
         ("Words kept, all models, Dreaddit", "appendix figure", "figures/appendix_words_kept", dreaddit),
     ]
     from_answers = [
@@ -190,13 +193,15 @@ def asset_list(paper: dict[str, Any]) -> pd.DataFrame:
     ]
     repeated = f"results/llm/dreaddit/repeat_*.csv.gz, {dreaddit}"
     other = [
-        ("Stricter thresholds", "appendix_thresholds", f"{dreaddit}, {toxicchat}"),
+        ("Stricter thresholds, and texts that leave the queue", "appendix_thresholds", f"{dreaddit}, {toxicchat}"),
         ("Warning minus neutral line, paired", "appendix_warning", dreaddit),
+        ("Posts where can't tell is the LLM's own answer", "appendix_unsure_share", dreaddit),
         ("Second answers to the same posts", "appendix_repeatability", repeated),
-        ("People and all models, all groups", "appendix_people_all_models", human),
-        ("What people see", "appendix_people_answers", paper["human_labels"]),
-        ("Agreement of the raters", "appendix_agreement", paper["human_labels"]),
-        ("Decision rule, first and fixed splits", "appendix_decision_rule", f"{paper['old_decision']}, {toxicchat}"),
+        ("Answers of the raters and of every model", "appendix_people_answers", human),
+        ("Texts called safe by a model minus by the raters", "appendix_people_gaps", human),
+        ("Texts that no rater called safe, or most could not tell", "appendix_people_quiet", human),
+        ("Agreement of the raters", "appendix_agreement", labels),
+        ("Both decision rules", "appendix_decision_rule", f"{paper['old_decision']}, {labels}, {toxicchat}"),
         ("Data counts", "appendix_data", f"data/manifests/*.csv, {both}"),
     ]
     rows = main + from_answers
