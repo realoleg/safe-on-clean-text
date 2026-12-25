@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from conftest import REPO, log_odds_frame, lac_frame
+from conftest import REPO, lac_frame, log_odds_frame
 
 from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.scores import score_frame

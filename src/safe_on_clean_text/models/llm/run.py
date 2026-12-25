@@ -41,13 +41,15 @@ def planned_examples(config: dict, entry: dict[str, Any]) -> list[tuple[Any, str
     examples = []
     if "validation" in config["data"]["splits"] and not entry.get("pool_only"):
         validation = pd.read_csv(data_dir / "validation.csv")
-        examples = [(int(i), "validation", "clean", str(t)) for i, t in zip(validation["id"], validation["text"])]
+        examples = [
+            (int(i), "validation", "clean", str(t)) for i, t in zip(validation["id"], validation["text"], strict=True)
+        ]
     condition_texts = load_llm_texts(config)
     for condition in conditions:
         for split_name in config["data"]["pool_splits"]:
             ids = pd.read_csv(data_dir / f"{split_name}.csv")["id"]
             texts = select_condition_texts(condition_texts, split_name, condition, ids)
-            examples += [(int(i), split_name, condition, str(t)) for i, t in zip(ids, texts)]
+            examples += [(int(i), split_name, condition, str(t)) for i, t in zip(ids, texts, strict=True)]
     return examples
 
 
@@ -126,9 +128,7 @@ def answer_run_plan(config: dict, model_key: str) -> None:
     print(f"[{timestamp()}] {model_key}: done, {model.calls} model calls this run; summary {output}", flush=True)
     if settings["client"] == "api":
         cost = api_cost(settings, model.prompt_tokens, model.completion_tokens)
-        print(
-            f"{model_key}: {model.prompt_tokens} prompt + {model.completion_tokens} completion tokens this run, ${cost:.2f}"
-        )
+        print(f"{model_key}: {model.prompt_tokens} prompt + {model.completion_tokens} completion tokens, ${cost:.2f}")
 
 
 def run_model(config_path: str, model: str, worker: bool = False) -> None:
@@ -183,8 +183,8 @@ def answer_examples(
 ) -> list[dict[str, Any]]:
     """
     Answers for (id, split, condition, text) examples, in order, from the cache when present (no model call).
-    Without a model every answer must be in the cache. Rows hold no text; "seconds" is the wall time of the original call,
-    "written_at" its Unix time. workers > 1 answers in parallel threads (API models only).
+    Without a model every answer must be in the cache. Rows hold no text; "seconds" is the wall time of the original
+    call, "written_at" its Unix time. workers > 1 answers in parallel threads (API models only).
     """
 
     key_settings = generation_settings(llm_config, settings, prompt_id)
@@ -211,8 +211,8 @@ def answer_examples(
                 "written_at": round(time.time(), 3),
             }
             cache.put(row)
-        # Identical prompts (a cut that left the text unchanged) share one cached answer, so the identity fields come from
-        # this example. In parallel threads they can be asked twice; the last row in the file counts.
+        # Identical prompts (a cut that left the text unchanged) share one cached answer, so the identity fields come
+        # from this example. In parallel threads they can be asked twice; the last row in the file counts.
         return {**row, "id": example_id, "split": split_name, "condition": condition}
 
     if workers == 1:

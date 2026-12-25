@@ -23,8 +23,8 @@ def queue_ratios(metrics: pd.DataFrame) -> pd.DataFrame:
 
 def leaving_share(frames: dict[str, pd.DataFrame], replicates: Replicates, cut: str, alpha: float) -> pd.DataFrame:
     """
-    Among the test texts that are in the queue only whole or only cut, the share that leaves it when the text is cut, for
-    every resplit. Thresholds from whole texts (M1).
+    Among the test texts that are in the queue only whole or only cut, the share that leaves it when the text is cut,
+    for every resplit. Thresholds from whole texts (M1).
     """
 
     rows = []

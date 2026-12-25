@@ -46,8 +46,6 @@ names:
   P1: "main prompt"
   P2: "second wording"
   P3: "third wording"
-  P1cut: "warning that the post may be cut off"
-  P1neutral: "neutral line"
   template: "own template"
   clean: "whole text"
   head_75: "first 75%"

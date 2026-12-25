@@ -54,7 +54,7 @@ def stream_seed(base_seed: int, example_id: int, family: str) -> int:
     Seed of one random stream = hash of (base seed, example id, family); no seed arithmetic.
     """
 
-    digest = hashlib.sha256(f"{base_seed}|{example_id}|{family}".encode("utf-8")).digest()
+    digest = hashlib.sha256(f"{base_seed}|{example_id}|{family}".encode()).digest()
     return int.from_bytes(digest[:8], "big")
 
 
@@ -103,7 +103,7 @@ def delete_words(text: str, prob: float, rng: np.random.Generator) -> str:
     if not keep.any():
         keep[np.argmax(draws)] = True
 
-    return " ".join(word for word, kept in zip(words, keep) if kept)
+    return " ".join(word for word, kept in zip(words, keep, strict=True) if kept)
 
 
 def add_typos(text: str, prob: float, rng: np.random.Generator) -> str:
@@ -145,12 +145,12 @@ def apply_condition(df: pd.DataFrame, condition: str, base_seed: int) -> pd.Seri
     elif family == "del":
         out = [
             delete_words(text, level, make_stream(base_seed, example_id, family))
-            for example_id, text in zip(df["id"], texts)
+            for example_id, text in zip(df["id"], texts, strict=True)
         ]
     elif family == "typo":
         out = [
             add_typos(text, level, make_stream(base_seed, example_id, family))
-            for example_id, text in zip(df["id"], texts)
+            for example_id, text in zip(df["id"], texts, strict=True)
         ]
     else:
         raise ValueError(f"Unknown condition: {condition}")

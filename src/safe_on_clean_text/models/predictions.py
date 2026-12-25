@@ -10,11 +10,6 @@ from safe_on_clean_text.text import word_count
 
 
 def classification_metrics(y_true: np.ndarray | pd.Series, y_pred: np.ndarray | pd.Series) -> dict[str, float]:
-    """
-    Compute standard binary classification metrics.
-    Returns a dictionary with accuracy, precision, recall, binary F1 and macro F1.
-    """
-
     return {
         "accuracy": float(accuracy_score(y_true, y_pred)),
         "precision": float(precision_score(y_true, y_pred, zero_division=0)),
@@ -25,10 +20,6 @@ def classification_metrics(y_true: np.ndarray | pd.Series, y_pred: np.ndarray | 
 
 
 def softmax(logits: np.ndarray) -> np.ndarray:
-    """
-    Numerically stable softmax for turning logits into probabilities.
-    """
-
     shifted = logits - np.max(logits, axis=1, keepdims=True)
     exp_values = np.exp(shifted)
     return exp_values / np.sum(exp_values, axis=1, keepdims=True)

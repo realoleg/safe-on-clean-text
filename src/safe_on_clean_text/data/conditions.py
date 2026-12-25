@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import math
 from pathlib import Path
 from typing import Any
@@ -34,7 +35,7 @@ def check_typos(clean: str, low: str, high: str) -> bool:
     if not len(clean) == len(low) == len(high):
         return False
 
-    for original, char_low, char_high in zip(clean, low, high):
+    for original, char_low, char_high in zip(clean, low, high, strict=True):
         for changed in (char_low, char_high):
             if changed != original and (
                 original.lower() not in QWERTY_NEIGHBORS
@@ -77,7 +78,7 @@ def check_conditions(
             if family in ("head", "tail"):
                 fraction = parse_condition(condition)[1]
                 ok = True
-                for original, degraded in zip(originals, by_condition[condition]):
+                for original, degraded in zip(originals, by_condition[condition], strict=True):
                     words = original.split()
                     keep_n = max(1, math.ceil(len(words) * fraction))
                     expected = words[:keep_n] if family == "head" else words[-keep_n:]
@@ -92,17 +93,21 @@ def check_conditions(
                 (condition for condition, fam in families.items() if fam == family),
                 key=lambda condition: parse_condition(condition)[1],
             )
-            for low, high in zip(levels, levels[1:]):
+            for low, high in itertools.pairwise(levels):
                 if family == "del":
                     ok = all(
                         is_subsequence(t_high.split(), t_low.split())
                         and is_subsequence(t_low.split(), original.split())
-                        for original, t_low, t_high in zip(originals, by_condition[low], by_condition[high])
+                        for original, t_low, t_high in zip(
+                            originals, by_condition[low], by_condition[high], strict=True
+                        )
                     )
                 else:
                     ok = all(
                         check_typos(original, t_low, t_high)
-                        for original, t_low, t_high in zip(originals, by_condition[low], by_condition[high])
+                        for original, t_low, t_high in zip(
+                            originals, by_condition[low], by_condition[high], strict=True
+                        )
                     )
                 rows.append((split_name, f"{low}_nested_in_{high}", ok))
 
@@ -164,7 +169,9 @@ def conditions_report(
                 )
             if family == "typo":
                 originals = splits[split_name].set_index("id")["text"].loc[cond["id"].to_numpy()]
-                changed = sum(a != b for o, d in zip(originals, cond["text"]) for a, b in zip(o, d))
+                changed = sum(
+                    a != b for o, d in zip(originals, cond["text"], strict=True) for a, b in zip(o, d, strict=True)
+                )
                 letters = sum(char.lower() in QWERTY_NEIGHBORS for text in originals for char in text)
                 rows.append(("rate", split_name, f"{condition}.changed_letter_share", round(changed / letters, 4)))
 

@@ -24,7 +24,7 @@ def test_threshold_is_the_smallest_with_the_finite_sample_guarantee(alpha):
     for n in range(1, 60):
         scores = rng.integers(0, 10, size=n).astype(float)  # many ties
         needed = (n + 1) * (1 - Fraction(str(alpha)))
-        candidates = sorted(set(scores)) + [math.inf]
+        candidates = [*sorted(set(scores)), math.inf]
         expected = next(t for t in candidates if t == math.inf or (scores <= t).sum() >= needed)
         assert conformal_threshold(scores, alpha) == expected
 

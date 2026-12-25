@@ -39,8 +39,10 @@ def check_examples(config: dict) -> tuple[list[tuple[Any, str, str, str]], dict[
         texts = sample["text"]
         if condition != "clean":
             texts = select_condition_texts(load_llm_texts(config), check["split"], condition, sample["id"])
-        examples += [(int(i), check["split"], condition, str(text)) for i, text in zip(sample["id"], texts)]
-    return examples, dict(zip(sample["id"].astype(int), sample["label"].astype(int)))
+        examples += [
+            (int(i), check["split"], condition, str(text)) for i, text in zip(sample["id"], texts, strict=True)
+        ]
+    return examples, dict(zip(sample["id"].astype(int), sample["label"].astype(int), strict=True))
 
 
 def summary_rows(
@@ -133,8 +135,8 @@ def run_preflight(config_path: str, models: list[str] | None = None, worker: boo
 
 def preflight(config: dict, models: list[str]) -> None:
     """
-    Check of each LLM on the sample of llm.check, with the run-time and cost estimate of the run plan -> preflight.csv in
-    llm.output_dir; the texts with all answers -> check_answers.md in data.processed_dir.
+    Check of each LLM on the sample of llm.check, with the run-time and cost estimate of the run plan -> preflight.csv
+    in llm.output_dir; the texts with all answers -> check_answers.md in data.processed_dir.
     """
 
     llm_config = config["llm"]

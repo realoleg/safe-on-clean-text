@@ -85,7 +85,7 @@ def plot_answers(
                     y -= 0.31
                 y -= 0.26
             y -= 0.46
-        for x, answer in zip((6.2, 7.7, 9.75), ANSWER_COLORS):
+        for x, answer in zip((6.2, 7.7, 9.75), ANSWER_COLORS, strict=True):
             ax.add_patch(Rectangle((x, 0.15), 0.36, 0.26, facecolor=ANSWER_COLORS[answer], linewidth=0))
             write(x + 0.52, 0.28, ANSWER_LABELS[answer])
         save_figure(fig, output_path)
@@ -121,7 +121,7 @@ def plot_queue(points: pd.DataFrame, llms: list[str], names: dict[str, str], out
 
     with figure_style():
         fig, ax, write = canvas(COLUMN_WIDTH, height)
-        for dataset, first in zip(points["dataset"].unique(), (5.76, 2.7)):
+        for dataset, first in zip(points["dataset"].unique(), (5.76, 2.7), strict=True):
             draw_heading(ax, first + 0.56, names[dataset], height=0.45, pad=0.18)
             rows = first - 0.34 * np.arange(len(llms))
             top, bottom = rows[0] + 0.24, rows[-1] - 0.24
@@ -130,7 +130,7 @@ def plot_queue(points: pd.DataFrame, llms: list[str], names: dict[str, str], out
                 ax.plot([place(queue)] * 2, [bottom, top], zorder=0, **look)
             for queue in range(0, 901, 300):
                 write(place(queue), bottom - 0.24, queue, ha="center")
-            for y, llm in zip(rows, llms):
+            for y, llm in zip(rows, llms, strict=True):
                 ax.plot([place(0), place(900)], [y, y], alpha=0.45, zorder=0, **MINOR_GRID)
                 whole, cut, needed = (
                     place(value[dataset, llm, case, "queue_per_1000"]) for case in ("whole", "cut", "needed")
@@ -175,7 +175,7 @@ def plot_words_kept(
     ]
     with figure_style():
         fig, page, write = canvas(TEXT_WIDTH, height)
-        for family, (left, (title, models)) in enumerate(zip((1.65, 9.15), families.items())):
+        for family, (left, (title, models)) in enumerate(zip((1.65, 9.15), families.items(), strict=True)):
             middle = left + panel_width / 2
             write(middle, height - 0.3, title, ha="center", fontsize=TEXT_SIZE)
             write(middle, 1.6, "share of words kept (%)", ha="center", fontsize=TEXT_SIZE)

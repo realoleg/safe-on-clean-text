@@ -28,13 +28,13 @@ from safe_on_clean_text.data.splits import load_splits
 from safe_on_clean_text.degradations import iter_prediction_inputs, load_condition_texts
 from safe_on_clean_text.models.metal_guard import run_folder_complete, run_guarded
 from safe_on_clean_text.models.predictions import (
-    prediction_rows,
     check_probabilities,
     classification_metrics,
     predicted_labels,
+    prediction_rows,
     save_predictions,
 )
-from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
+from safe_on_clean_text.provenance import commit_hash, library_versions, save_json, timestamp
 
 # save_pretrained writes LayerNorm tensors under these legacy names.
 LEGACY_LAYER_NORM_NAMES = {".LayerNorm.gamma": ".LayerNorm.weight", ".LayerNorm.beta": ".LayerNorm.bias"}
@@ -386,7 +386,7 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
             "conditions": conditions,
             "n_rows": {name: len(df) for name, df in split_to_df.items()},
             "clean_metrics": clean_metrics,
-            # Final model = best checkpoint, tensor-for-tensor (LayerNorm fix); its validation macro-F1 = the logged best.
+            # The final model is the best checkpoint, tensor for tensor, and has the logged best validation macro-F1.
             "best_epoch": best_epoch,
             "best_checkpoint_check": best_checkpoint_check,
             "validation_macro_f1_check": {

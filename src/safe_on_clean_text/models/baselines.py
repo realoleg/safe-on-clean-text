@@ -13,12 +13,12 @@ from sklearn.pipeline import Pipeline
 from safe_on_clean_text.data.splits import load_splits
 from safe_on_clean_text.degradations import iter_prediction_inputs, load_condition_texts
 from safe_on_clean_text.models.predictions import (
-    prediction_rows,
     classification_metrics,
     predicted_labels,
+    prediction_rows,
     save_predictions,
 )
-from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
+from safe_on_clean_text.provenance import commit_hash, library_versions, save_json, timestamp
 
 MODEL_KEY = "tfidf_logreg"
 

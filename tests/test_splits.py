@@ -76,7 +76,7 @@ def test_every_group_lands_on_both_sides_equally_often_whatever_its_size():
     pool["label"] = (pool["group"] < 4).astype(int)
     first_row = pool.drop_duplicates("group").index.to_numpy()
     calibration = np.zeros((1000, len(pool)), dtype=bool)
-    for side, (positions, _) in zip(calibration, make_replicates(pool, 1000, seed=0)):
+    for side, (positions, _) in zip(calibration, make_replicates(pool, 1000, seed=0), strict=True):
         side[positions] = True
     share = calibration[:, first_row].mean(axis=0)
     assert (abs(share[:4] - 0.5) < 0.05).all()  # 3 standard errors
@@ -86,5 +86,5 @@ def test_every_group_lands_on_both_sides_equally_often_whatever_its_size():
 
 def test_the_first_resplits_do_not_depend_on_their_number():
     pool = pd.DataFrame({"group": np.arange(100) // 2})
-    for few, many in zip(make_replicates(pool, 5, seed=0), make_replicates(pool, 50, seed=0)):
+    for few, many in zip(make_replicates(pool, 5, seed=0), make_replicates(pool, 50, seed=0)[:5], strict=True):
         assert np.array_equal(few[0], many[0]) and np.array_equal(few[1], many[1])

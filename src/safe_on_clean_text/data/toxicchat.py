@@ -49,8 +49,8 @@ def template_pairs(texts: pd.Series, n: int) -> pd.DataFrame:
     """
     Every pair of texts that shares a sequence of n words: positions a < b and similarity = weight of the shared
     sequences / square root of the weight of the lighter text. A sequence found in k of N texts weighs log(N / k), so
-    stock phrases count little. The square root lies between the shared amount, which would link long texts by chance, and
-    the shared part, which would miss long templates with many changes.
+    stock phrases count little. The square root lies between the shared amount, which would link long texts by chance,
+    and the shared part, which would miss long templates with many changes.
     """
 
     counts = word_sequences(texts, n)
@@ -92,14 +92,17 @@ def sample_per_class(frame: pd.DataFrame, sizes: dict[int, int], seed: int) -> p
     Up to sizes[label] rows of every class, in id order.
     """
 
-    rows = [frame[frame["label"] == label] for label in sizes]
-    samples = [df.sample(n=min(size, len(df)), random_state=seed) for df, size in zip(rows, sizes.values())]
+    samples = []
+    for label, size in sizes.items():
+        rows = frame[frame["label"] == label]
+        samples.append(rows.sample(n=min(size, len(rows)), random_state=seed))
     return pd.concat(samples).sort_values("id").reset_index(drop=True)
 
 
 def split_report(steps: dict[str, pd.DataFrame], splits: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """
-    Long report (section, split, key, value): messages left after each filter; groups and word counts per split and class.
+    Long report (section, split, key, value): messages left after each filter; groups and word counts per split and
+    class.
     """
 
     rows: list[tuple[str, str, str, Any]] = []

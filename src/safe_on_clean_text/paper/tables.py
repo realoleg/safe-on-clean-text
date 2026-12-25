@@ -27,8 +27,8 @@ RENAMED = {
 
 def threshold_keys(table: pd.DataFrame) -> pd.Series:
     """
-    whole_90: threshold from whole texts at 90%; same_90: from texts cut in the same way; damaged_90: from texts with the
-    same typos or deleted words.
+    whole_90: threshold from whole texts at 90%; same_90: from texts cut in the same way; damaged_90: from texts with
+    the same typos or deleted words.
     """
 
     damaged = table["condition"].str.startswith(("del_", "typo_"))
@@ -38,8 +38,8 @@ def threshold_keys(table: pd.DataFrame) -> pd.Series:
 
 def tidy_answers(answers: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """
-    The answers tables of all datasets in one, with the run folder split into model and prompt. Rows that would repeat are
-    left out: calibration "on the same cut" for whole texts, and the whole texts of the runs made for chars_160.
+    The answers tables of all datasets in one, with the run folder split into model and prompt. Rows that would repeat
+    are left out: calibration "on the same cut" for whole texts, and the whole texts of the runs made for chars_160.
     """
 
     table = pd.concat([part.assign(dataset=name) for name, part in answers.items()], ignore_index=True)
@@ -243,9 +243,9 @@ def data_table(configs: dict[str, dict], pools: dict[str, pd.DataFrame], main_ru
 
 def numbers(tables: dict[str, pd.DataFrame], paper: dict[str, Any]) -> pd.DataFrame:
     """
-    Every number the text can quote: the values of the given tables, named <table>.<key>.<key>..., with interval, count and
-    source. Tables with changes also give the change from whole texts; the main text also the smallest and largest value
-    among the LLMs.
+    Every number the text can quote: the values of the given tables, named <table>.<key>.<key>..., with interval, count
+    and source. Tables with changes also give the change from whole texts; the main text also the smallest and largest
+    value among the LLMs.
     """
 
     parts = []
@@ -255,7 +255,7 @@ def numbers(tables: dict[str, pd.DataFrame], paper: dict[str, Any]) -> pd.DataFr
         pieces = [(frame, "")]
         if "change" in frame:
             changed = frame[frame["text"] != "clean"].drop(columns=VALUES)
-            pieces.append((changed.rename(columns=dict(zip(CHANGES, VALUES))), ".change"))
+            pieces.append((changed.rename(columns=dict(zip(CHANGES, VALUES, strict=True))), ".change"))
         if table == "appendix_main_text":
             others = [key for key in keys if key != "who"]
             for name in ("min", "max"):

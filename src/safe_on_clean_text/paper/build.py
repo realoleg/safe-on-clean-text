@@ -228,8 +228,8 @@ def differences(new_dir: Path, old_dir: Path) -> list[str]:
 
 def build(config_path: str, check: bool = False) -> None:
     """
-    Everything the paper shows -> output_dir of the paper config. check: build in a temporary folder and compare with the
-    committed files instead.
+    Everything the paper shows -> output_dir of the paper config. check: build in a temporary folder and compare with
+    the committed files instead.
     """
 
     paper = load_config(config_path)

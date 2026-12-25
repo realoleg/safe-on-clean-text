@@ -1279,7 +1279,6 @@ dependencies = [
     { name = "numpy" },
     { name = "openai" },
     { name = "pandas" },
-    { name = "pyarrow" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "safetensors" },
@@ -1297,21 +1296,20 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "accelerate", specifier = ">=1.13.0" },
-    { name = "datasets" },
+    { name = "accelerate", specifier = ">=1.13" },
+    { name = "datasets", specifier = ">=4.8" },
     { name = "matplotlib", specifier = ">=3.10.8,<3.11" },
     { name = "mlx-lm", specifier = ">=0.31.3,<0.32" },
-    { name = "numpy" },
-    { name = "openai", specifier = ">=3.24.0" },
-    { name = "pandas" },
-    { name = "pyarrow", specifier = ">=23.0.1" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "pyyaml" },
-    { name = "safetensors", specifier = ">=0.7.0" },
-    { name = "scikit-learn" },
-    { name = "scipy", specifier = ">=1.17.1" },
-    { name = "torch" },
-    { name = "transformers" },
+    { name = "numpy", specifier = ">=2.4" },
+    { name = "openai", specifier = ">=3.24" },
+    { name = "pandas", specifier = ">=3.0" },
+    { name = "python-dotenv", specifier = ">=1.2" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "safetensors", specifier = ">=0.7" },
+    { name = "scikit-learn", specifier = ">=1.8" },
+    { name = "scipy", specifier = ">=1.17" },
+    { name = "torch", specifier = ">=2.11" },
+    { name = "transformers", specifier = ">=5.3" },
 ]
 
 [package.metadata.requires-dev]

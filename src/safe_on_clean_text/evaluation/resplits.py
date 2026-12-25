@@ -13,8 +13,9 @@ Replicates = list[tuple[np.ndarray, np.ndarray]]
 
 def load_pool(config: dict) -> pd.DataFrame:
     """
-    The resplit pool from its committed manifest (data/manifest.py), so no text is needed: id, group, label, split and the
-    subgroup column if the dataset has one. Resplits keep a group together (post, author or near-identical messages).
+    The resplit pool from its committed manifest (data/manifest.py), so no text is needed: id, group, label, split and
+    the subgroup column if the dataset has one. Resplits keep a group together (post, author or near-identical
+    messages).
     """
 
     return pd.read_csv(Path(config["paths"]["manifests_dir"]) / f"{config['data']['name']}_pool.csv")

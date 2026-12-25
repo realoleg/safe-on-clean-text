@@ -106,14 +106,14 @@ def answers_without_own_post(
     frames: dict[str, pd.DataFrame], pool: pd.DataFrame, labels: pd.DataFrame, alpha: float
 ) -> pd.DataFrame:
     """
-    The answers (0 or 1) of a system to every excerpt, in the words of the raters. The thresholds come from the whole texts
-    of the pool, without any text of the same group (post or message template).
+    The answers (0 or 1) of a system to every excerpt, in the words of the raters. The thresholds come from the whole
+    texts of the pool, without any text of the same group (post or message template).
     """
 
     position = pd.Series(pool.index, index=pool["id"])
     group = pool["group"].to_numpy()
     rows = []
-    for example_id, condition in zip(labels["id"], labels["condition"]):
+    for example_id, condition in zip(labels["id"], labels["condition"], strict=True):
         k = position[example_id]
         test = frames[condition].iloc[[k]]
         answers = answers_of(predict_sets(frames["clean"][group != group[k]], test, alpha))
@@ -142,8 +142,8 @@ def people_tables(
     """
     People against models on one dataset. runs: model -> run folder. Answers of a system are averaged over its seeds.
     single: every answer to every excerpt, for the runs with one seed.
-    answers: share of every answer, by rater or model, text and dataset label. "fragments_whole" is the system on the whole
-    versions of the fragments; people read other whole texts.
+    answers: share of every answer, by rater or model, text and dataset label. "fragments_whole" is the system on the
+    whole versions of the fragments; people read other whole texts.
     gaps: on fragments of risk texts, the share a system calls safe minus the share the raters call "no" (their mean and
     each rater), with a 95% bootstrap interval over texts.
     quiet: how many risk fragments a system calls safe among those no rater called "no", and among those most raters
@@ -193,8 +193,9 @@ def people_tables(
 
 def decide_people(gaps: pd.DataFrame, rule: dict) -> dict:
     """
-    The rule "Human labels on ToxicChat" of docs/decision_rule.md: a model meets it if it calls at least min_above_people
-    more fragments safe than the raters do on average. The finding holds if at least min_models meet it.
+    The rule "Human labels on ToxicChat" of docs/decision_rule.md: a model meets it if it calls at least
+    min_above_people more fragments safe than the raters do on average. The finding holds if at least min_models meet
+    it.
     """
 
     rows = gaps[(gaps["text"] == "fragments") & (gaps["against"] == "people")].set_index("model")["value"]

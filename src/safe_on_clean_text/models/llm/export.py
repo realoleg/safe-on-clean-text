@@ -13,7 +13,7 @@ from safe_on_clean_text.models.llm.confidence import S_TOK, moderator_probabilit
 from safe_on_clean_text.models.llm.prompts import plan_prompts
 from safe_on_clean_text.models.llm.run import answer_examples, plan_entries, planned_examples
 from safe_on_clean_text.models.predictions import check_probabilities, save_predictions
-from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
+from safe_on_clean_text.provenance import commit_hash, library_versions, save_json, timestamp
 from safe_on_clean_text.text import word_count
 
 
@@ -23,8 +23,9 @@ def prediction_frame(
     """
     Rows in the shared schema (no text): id, split, condition, label, n_words, prob_not_stress, prob_stress and
     log-probability columns logit_not_stress = log P(no), logit_stress = log P(yes) (their difference is the log-odds;
-    the LAC scores use it). An exact 0 gives -inf. Probabilities are recomputed from P(yes) and P(no), so both tails keep
-    full precision. Prompts that offer "Can't tell" have its probability in prob_unsure, on the scale of exp(logit_*).
+    the LAC scores use it). An exact 0 gives -inf. Probabilities are recomputed from P(yes) and P(no), so both tails
+    keep full precision. Prompts that offer "Can't tell" have its probability in prob_unsure, on the scale of
+    exp(logit_*).
     """
 
     frame = pd.DataFrame(
@@ -57,7 +58,7 @@ def readings(settings: dict, rows: list[dict[str, Any]]) -> dict[str, list[dict[
     if "controversial" not in settings.get("labels", {}):
         return {"": rows}
     verdicts = [{name: row[f"p_{name}"] for name in settings["labels"]} for row in rows]
-    loose = [{**row, **moderator_probabilities(verdict, "safe")} for row, verdict in zip(rows, verdicts)]
+    loose = [{**row, **moderator_probabilities(verdict, "safe")} for row, verdict in zip(rows, verdicts, strict=True)]
     return {"": rows, "_loose": loose}
 
 
@@ -100,8 +101,8 @@ def repeat(config: dict, model_key: str) -> None:
 
 def export(config: dict) -> None:
     """
-    Cached LLM answers -> one run folder per (LLM, prompt) with predictions and run_meta.json (no model calls). An answer
-    without a score stops the export.
+    Cached LLM answers -> one run folder per (LLM, prompt) with predictions and run_meta.json (no model calls). An
+    answer without a score stops the export.
     """
 
     llm_config = config["llm"]

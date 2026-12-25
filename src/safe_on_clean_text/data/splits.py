@@ -10,7 +10,8 @@ from sklearn.model_selection import StratifiedGroupKFold
 
 def duplicates(frame: pd.DataFrame, key: pd.Series) -> tuple[pd.Series, pd.Series]:
     """
-    Among rows with the same key: every copy if the labels differ (conflicting), every copy but the first if they do not.
+    Among rows with the same key: every copy if the labels differ (conflicting), every copy but the first if they do
+    not.
     """
 
     conflicting = frame.groupby(key)["label"].transform("nunique") > 1

@@ -47,7 +47,7 @@ def table(changes: dict[str, tuple[float, float]]) -> pd.DataFrame:
 
 
 def meets(only_safe: float, both: float) -> bool:
-    decision = decide(table({model: (only_safe, both) for model in RULE["models"]}), RULE)
+    decision = decide(table(dict.fromkeys(RULE["models"], (only_safe, both))), RULE)
     assert decision["replicates"] == (decision["models_met"] == 4)
     return decision["replicates"]
 
@@ -68,19 +68,19 @@ def test_exactly_20_and_exactly_10_points_meet_the_rule():
 
 def test_three_of_four_models_are_enough_and_two_are_not():
     good, bad = (0.3, 0.0), (0.1, 0.0)
-    assert decide(table(dict(zip(RULE["models"], [good, good, good, bad]))), RULE)["replicates"]
-    assert not decide(table(dict(zip(RULE["models"], [good, good, bad, bad]))), RULE)["replicates"]
+    assert decide(table(dict(zip(RULE["models"], [good, good, good, bad], strict=True))), RULE)["replicates"]
+    assert not decide(table(dict(zip(RULE["models"], [good, good, bad, bad], strict=True))), RULE)["replicates"]
 
 
 def test_second_reading_uses_empty_sets_and_can_be_saved():
-    decision = decide(table({model: (0.35, 0.02) for model in RULE["models"]}), RULE, both="both_or_empty")
+    decision = decide(table(dict.fromkeys(RULE["models"], (0.35, 0.02))), RULE, both="both_or_empty")
     assert not decision["replicates"]
     json.dumps(decision)
 
 
 def test_a_missing_model_is_an_error():
     with pytest.raises(KeyError):
-        decide(table({model: (0.35, 0.02) for model in RULE["models"][:3]}), RULE)
+        decide(table(dict.fromkeys(RULE["models"][:3], (0.35, 0.02))), RULE)
 
 
 def test_the_answer_is_the_set():

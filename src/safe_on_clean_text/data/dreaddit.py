@@ -44,8 +44,8 @@ def load_dreaddit_dataset(dataset_name: str, revision: str) -> dict[str, pd.Data
 
 def select_columns(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Ids, metadata, text, label and the LIWC features; adds the domain. confidence = 0 marks a missing agreement score and
-    becomes NaN. Nothing reads the LIWC features, but the split files have committed checksums.
+    Ids, metadata, text, label and the LIWC features; adds the domain. confidence = 0 marks a missing agreement score
+    and becomes NaN. Nothing reads the LIWC features, but the split files have committed checksums.
     """
 
     unknown = sorted(set(df["subreddit"]) - set(SUBREDDIT_TO_DOMAIN))

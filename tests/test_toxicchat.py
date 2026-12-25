@@ -81,7 +81,8 @@ def test_prepared_messages_follow_the_length_and_similarity_rules():
     assert word_count(pool["text"]).min() >= CONFIG["min_words"]
     assert word_count(check["text"]).between(first, last).all()
 
-    # Pairs of the first rule can be checked without the messages left out of the pool: they do not depend on the others.
+    # Pairs of the first rule can be checked without the messages left out of the pool: they do not depend on the
+    # others.
     first_rule = CONFIG["near_identical_old"]
     texts = pd.concat([pool, check], ignore_index=True)
     pairs = near_pairs(texts["text"], first_rule["n_words"])

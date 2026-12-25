@@ -23,8 +23,8 @@ def cache_key(model: str, method: str, messages: list[dict[str, str]], settings:
 
 class AnswerCache:
     """
-    Append-only gzip JSONL cache of one (model, method): one line per answered prompt hash (each append adds a gzip
-    member; readers see one stream). Lines hold the hash, the example id and the answer fields only (no prompt or post text).
+    Append-only gzip JSONL cache of one (model, method), one line per answer (each append adds a gzip member; readers
+    see one stream). Lines hold the hash of the request, the example id and the answer, never a prompt or a text.
     """
 
     def __init__(self, path: Path) -> None:

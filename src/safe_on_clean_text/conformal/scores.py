@@ -8,10 +8,9 @@ RISK_CLASS = 1
 
 def score_frame(predictions: pd.DataFrame) -> pd.DataFrame:
     """
-    Predictions of one (split, condition) with LAC scores in log-odds, s_y = log p_other - log p_y, from the stored
-    logits / log-probabilities (for numerical precision: a strictly increasing transform of 1 - p_y in the binary case,
-    so the sets are the LAC sets, without the float64 rounding of 1 - p near 0 / 1). Exact 0 / 1 probabilities give
-    +-inf, never NaN.
+    Predictions with the scores s_y = log p_other - log p_y from the stored logits or log-probabilities. With two labels
+    they give the same sets as 1 - p_y (LAC), without its rounding near 0 and 1. A probability of exactly 0 gives an
+    infinite score.
     """
 
     logits = predictions[["logit_not_stress", "logit_stress"]].to_numpy(dtype=np.float64)

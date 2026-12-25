@@ -21,18 +21,10 @@ TRACKED_LIBRARIES = [
 
 
 def file_sha256(path: Path) -> str:
-    """
-    SHA-256 of a file's bytes (hex).
-    """
-
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def commit_hash() -> str:
-    """
-    Hash of the current git commit (HEAD).
-    """
-
     result = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         capture_output=True,
@@ -65,10 +57,6 @@ def timestamp() -> str:
 
 
 def save_json(data: dict[str, Any], output_path: str | Path) -> None:
-    """
-    Save a dictionary to JSON.
-    """
-
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
