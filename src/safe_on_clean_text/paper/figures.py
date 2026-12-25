@@ -175,14 +175,12 @@ def plot_words_kept(
     ]
     with figure_style():
         fig, page, write = canvas(TEXT_WIDTH, height)
-        # Measured, because the macOS backend cuts a figure to whole pixels.
-        size = np.tile(fig.get_size_inches() * CM_PER_INCH, 2)
         for family, (left, (title, models)) in enumerate(zip((1.65, 9.15), families.items())):
             middle = left + panel_width / 2
             write(middle, height - 0.3, title, ha="center", fontsize=TEXT_SIZE)
             write(middle, 1.6, "share of words kept (%)", ha="center", fontsize=TEXT_SIZE)
             for quantity, label, bottom, limits, ticks, step in rows:
-                position = np.array([left, bottom, panel_width, panel_height]) / size
+                position = (left / TEXT_WIDTH, bottom / height, panel_width / TEXT_WIDTH, panel_height / height)
                 ax = fig.add_axes(position, xlim=(110, 15), ylim=limits, xticks=[100, 75, 50, 25], yticks=ticks)
                 ax.xaxis.set_minor_locator(MultipleLocator(5))
                 ax.yaxis.set_minor_locator(MultipleLocator(step))
@@ -190,8 +188,8 @@ def plot_words_kept(
                 ax.grid(which="minor", alpha=0.5, **MINOR_GRID)
                 ax.tick_params(labelleft=family == 0, labelbottom=quantity == "queue_per_1000")
                 if family == 0:
-                    x, y = np.array([0.45, bottom + panel_height / 2]) / size[:2]
-                    fig.text(x, y, label, rotation=90, ha="center", va="center", fontsize=TEXT_SIZE)
+                    y = bottom + panel_height / 2
+                    page.text(0.45, y, label, rotation=90, ha="center", va="center", fontsize=TEXT_SIZE)
                 if quantity == "sensitivity":
                     ax.axhline(0.9, color=INK, linestyle=(0, (1, 1.6)), linewidth=1.0, zorder=1.5)
                 for index, model in enumerate(models):

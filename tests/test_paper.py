@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import pytest
 from conftest import REPO
@@ -99,6 +101,16 @@ def test_figures_are_the_same_files_when_drawn_again(tmp_path):
         plot_words_kept(lines, {"LLMs": llms, "again": llms}, NAMES, tmp_path / folder / "lines")
     assert len(list((tmp_path / "first").iterdir())) == 6
     assert differences(tmp_path / "first", tmp_path / "second") == []
+
+
+@requires_outputs
+@pytest.mark.parametrize(
+    "name, width", [("figure1_answers", 16.0), ("figure2_queue", 7.7), ("appendix_words_kept", 16.0)]
+)
+def test_figures_have_the_printed_width(name, width):
+    pdf = (PAPER / f"figures/{name}.pdf").read_bytes()
+    points = float(re.search(rb"/MediaBox \[ 0 0 ([\d.]+)", pdf).group(1))
+    assert points / 72 * 2.54 == pytest.approx(width, abs=1e-4)
 
 
 def test_check_finds_changed_missing_and_new_files(tmp_path):

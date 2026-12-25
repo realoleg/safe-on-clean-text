@@ -4,9 +4,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 from matplotlib.figure import Figure
+
+# Draw to files only. Window backends depend on the screen: the one of macOS cuts a figure to whole pixels.
+matplotlib.use("agg")
 
 # Printed sizes of acl.sty in cm: A4 with 2.5 cm margins and 0.6 cm between the columns. Figures are drawn and saved at
 # these sizes and never scaled, so the font sizes below are the printed ones.
@@ -60,6 +64,7 @@ def figure_style() -> Iterator[None]:
     require_font()
     with plt.rc_context(
         {
+            "figure.dpi": 300,  # text is measured at the resolution it is saved in
             "savefig.dpi": 300,
             "pdf.fonttype": 42,  # TrueType, embedded
             "font.family": FONT,
