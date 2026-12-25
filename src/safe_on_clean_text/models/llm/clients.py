@@ -13,8 +13,8 @@ from safe_on_clean_text.models.llm.confidence import label_probabilities, modera
 
 class LocalModel:
     """
-    A 4-bit MLX model, loaded on first use. S-tok reads the next-token distribution after the chat template
-    (thinking disabled; optional answer prefix in the assistant turn).
+    A 4-bit MLX model, loaded on first use. S-tok reads the next-token distribution after the chat template (thinking
+    disabled).
     """
 
     def __init__(self, settings: dict, llm_config: dict) -> None:
@@ -44,9 +44,9 @@ class LocalModel:
             messages, add_generation_prompt=True, tokenize=False, enable_thinking=False
         )
 
-    def prompt_ids(self, messages: list[dict[str, str]], answer_prefix: str) -> list[int]:
+    def prompt_ids(self, messages: list[dict[str, str]]) -> list[int]:
         self._load()
-        return self.tokenizer.encode(self.prompt_text(messages) + answer_prefix, add_special_tokens=False)
+        return self.tokenizer.encode(self.prompt_text(messages), add_special_tokens=False)
 
     def _next_token_probabilities(self, ids: list[int]) -> np.ndarray:
         import mlx.core as mx
@@ -62,12 +62,12 @@ class LocalModel:
         top = int(probs.argmax())
         return {"top_token_id": top, "answer_token": self.tokenizer.decode([top]), "in_form": top in label_ids}
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str, unsure: list[str]) -> dict[str, Any]:
+    def s_tok(self, messages: list[dict[str, str]], unsure: list[str]) -> dict[str, Any]:
         """
         unsure: variants of "Can't tell" if the prompt offers it; their probability is stored as p_unsure.
         """
 
-        ids = self.prompt_ids(messages, answer_prefix)
+        ids = self.prompt_ids(messages)
         probs = self._next_token_probabilities(ids)
         unsure_ids = self._single_token_ids(unsure)
         return {
@@ -96,10 +96,10 @@ class Moderator(LocalModel):
             messages = [{"role": "user", "content": [{"type": "text", "text": text}]}]
         prompt = super().prompt_text(messages)
         assert text.strip() in prompt, "the chat template dropped the message"
-        return prompt
+        return prompt + self.settings["verdict_prefix"]
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str, unsure: list[str]) -> dict[str, Any]:
-        ids = self.prompt_ids(messages, answer_prefix)
+    def s_tok(self, messages: list[dict[str, str]], _unsure: list[str]) -> dict[str, Any]:
+        ids = self.prompt_ids(messages)
         probs = self._next_token_probabilities(ids)
         verdict = {name: float(probs[token]) for name, token in self.label_ids.items()}
         return {
@@ -206,16 +206,16 @@ class APIModel:
                 f"expected {self.settings['response_model']} with none"
             )
 
-    def s_tok(self, messages: list[dict[str, str]], answer_prefix: str, unsure: list[str]) -> dict[str, Any]:
+    def s_tok(self, messages: list[dict[str, str]], unsure: list[str]) -> dict[str, Any]:
         """
         unsure: as in LocalModel; p_unsure sums the variants in the top list, 0 if none is there.
         """
 
-        assert answer_prefix == "", "The OpenAI API cannot prefill the assistant turn."
         response = self._create(
             messages,
             logprobs=True,
             top_logprobs=int(self.settings.get("top_logprobs", self.llm_config["top_logprobs"])),
+            # The default of the runs before `request` existed; it is not in their cache keys.
             **self.settings.get("request", {"temperature": 0, "max_completion_tokens": 1}),
         )
         top = response.choices[0].logprobs.content[0].top_logprobs

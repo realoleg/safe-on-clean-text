@@ -15,7 +15,7 @@ from safe_on_clean_text.evaluation.people import RATERS, decide_people, people_t
 from safe_on_clean_text.evaluation.prompts import prompt_tables
 from safe_on_clean_text.evaluation.resplits import load_pool
 from safe_on_clean_text.evaluation.strict_thresholds import threshold_table
-from safe_on_clean_text.models.llm.confidence import METHOD as CONFIDENCE
+from safe_on_clean_text.models.llm.confidence import S_TOK
 from safe_on_clean_text.paper import figures, tables
 
 PREDICTIONS = "results/runs/{}/*/seed_*/predictions.csv.gz"
@@ -45,7 +45,7 @@ def compute(paper: dict[str, Any], configs: dict[str, dict]) -> dict[str, Any]:
     """
 
     alpha = paper["alpha"]
-    main_runs = {model: f"{model}_{CONFIDENCE}_P1" for model in paper["llms"]}
+    main_runs = {model: f"{model}_{S_TOK}_P1" for model in paper["llms"]}
     other_runs = {"dreaddit": {model: model for model in paper["trained"]}, "toxicchat": paper["moderators"]}
     with ProcessPoolExecutor(max_workers=paper["workers"]) as executor:
         thresholds = {
@@ -90,7 +90,7 @@ def paper_tables(paper: dict[str, Any], configs: dict[str, dict], results: dict[
         "new_splits": decide(results["answers"]["toxicchat"], toxicchat["decision_rule"]),
         "human_labels": decide_people(people["toxicchat"]["gaps"], toxicchat["human_rule"]),
     }
-    main_run = f"{paper['llms'][0]}_{CONFIDENCE}_P1"
+    main_run = f"{paper['llms'][0]}_{S_TOK}_P1"
     tried = tables.remedies(answers, thresholds, prompts["unsure_remedy"], paper)
     out = {
         "table1_remedies": tables.table1(tried),

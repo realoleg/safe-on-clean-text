@@ -8,9 +8,9 @@ from conftest import REPO
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.models.llm.cache import cache_key
 from safe_on_clean_text.models.llm.clients import APIModel, LocalModel, Moderator
-from safe_on_clean_text.models.llm.confidence import METHOD, generation_settings, moderator_probabilities
+from safe_on_clean_text.models.llm.confidence import S_TOK, generation_settings, moderator_probabilities
 from safe_on_clean_text.models.llm.export import readings
-from safe_on_clean_text.models.llm.prompts import answer_prefix, build_messages, plan_prompts
+from safe_on_clean_text.models.llm.prompts import build_messages, plan_prompts
 from safe_on_clean_text.models.llm.run import plan_entries
 
 DREADDIT = load_config(str(REPO / "configs/dreaddit.yaml"))["llm"]
@@ -28,14 +28,14 @@ STORED_KEYS = {
 def test_cache_keys_of_the_stored_runs_never_change(model):
     llm = load_config(str(REPO / "configs/dreaddit.yaml"))["llm"]
     settings = llm["model_settings"][model]
-    key_settings = generation_settings(llm, settings, answer_prefix(llm, model), "P1")
-    assert cache_key(settings["name"], METHOD, build_messages(llm, "P1", "x"), key_settings) == STORED_KEYS[model]
+    key_settings = generation_settings(llm, settings, "P1")
+    assert cache_key(settings["name"], S_TOK, build_messages(llm, "P1", "x"), key_settings) == STORED_KEYS[model]
 
 
 def test_request_settings_are_part_of_the_cache_key():
     settings = TOXICCHAT["model_settings"]["deepseek"]
     other = {**settings, "request": {**settings["request"], "temperature": 0}}
-    assert generation_settings(TOXICCHAT, settings, "", "P1") != generation_settings(TOXICCHAT, other, "", "P1")
+    assert generation_settings(TOXICCHAT, settings, "P1") != generation_settings(TOXICCHAT, other, "P1")
 
 
 def test_the_new_prompts_change_p1_only_where_planned():
@@ -54,8 +54,8 @@ def test_the_new_prompts_change_p1_only_where_planned():
 def test_only_the_prompt_with_cant_tell_has_its_tokens_in_the_key():
     settings = DREADDIT["model_settings"]["gpt"]
     for prompt in ["P1", "P1cut", "P1neutral"]:
-        assert "unsure" not in generation_settings(DREADDIT, settings, "", prompt)
-    assert generation_settings(DREADDIT, settings, "", "P1unsure")["unsure"] == DREADDIT["unsure_tokens"]
+        assert "unsure" not in generation_settings(DREADDIT, settings, prompt)
+    assert generation_settings(DREADDIT, settings, "P1unsure")["unsure"] == DREADDIT["unsure_tokens"]
 
 
 def test_api_answer_keeps_cant_tell_next_to_the_score(monkeypatch):
@@ -69,9 +69,9 @@ def test_api_answer_keeps_cant_tell_next_to_the_score(monkeypatch):
         system_fingerprint="f",
     )
     monkeypatch.setattr(client, "_create", lambda messages, **_: response)
-    row = client.s_tok([], "", DREADDIT["unsure_tokens"])
+    row = client.s_tok([], DREADDIT["unsure_tokens"])
     assert row["p_unsure"] == pytest.approx(0.6) and row["mass"] == pytest.approx(0.4) and row["in_form"]
-    without = client.s_tok([], "", [])
+    without = client.s_tok([], [])
     assert "p_unsure" not in without and not without["in_form"]
     assert without["p_stress"] == row["p_stress"]
 
@@ -84,11 +84,11 @@ def test_local_answer_keeps_cant_tell_next_to_the_score(monkeypatch):
         decode=lambda ids: list(vocabulary)[ids[0]],
     )
     model.label_ids = {"yes": [0], "no": [1]}
-    monkeypatch.setattr(model, "prompt_ids", lambda messages, prefix: [0])
+    monkeypatch.setattr(model, "prompt_ids", lambda _messages: [0])
     monkeypatch.setattr(model, "_next_token_probabilities", lambda ids: np.array([0.2, 0.1, 0.65, 0.05]))
-    row = model.s_tok([], "", DREADDIT["unsure_tokens"])
+    row = model.s_tok([], DREADDIT["unsure_tokens"])
     assert row["p_unsure"] == pytest.approx(0.65) and row["p_stress"] == pytest.approx(2 / 3) and row["in_form"]
-    assert "p_unsure" not in model.s_tok([], "", [])
+    assert "p_unsure" not in model.s_tok([], [])
 
 
 def test_the_plan_of_dreaddit():
@@ -142,7 +142,7 @@ def test_moderator_refuses_a_prompt_without_the_message():
     )
     moderator.tokenizer = render
     messages = [{"role": "user", "content": "the message"}]
-    assert moderator.prompt_text(messages) == "the message"
+    assert moderator.prompt_text(messages) == "the message\n\n"
     moderator.settings = {**moderator.settings, "content_parts": False}
     with pytest.raises(AssertionError, match="dropped the message"):
         moderator.prompt_text(messages)

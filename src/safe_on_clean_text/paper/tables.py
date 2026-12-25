@@ -8,7 +8,7 @@ import pandas as pd
 
 from safe_on_clean_text.evaluation.answers import run_paths
 from safe_on_clean_text.evaluation.prompts import UNSURE_TO_QUEUE
-from safe_on_clean_text.models.llm.confidence import METHOD as CONFIDENCE
+from safe_on_clean_text.models.llm.confidence import S_TOK
 
 MAIN_PROMPTS = ["P1", "template", ""]
 KEYS = ["dataset", "model", "prompt", "text", "threshold", "class", "quantity"]
@@ -43,7 +43,7 @@ def tidy_answers(answers: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """
 
     table = pd.concat([part.assign(dataset=name) for name, part in answers.items()], ignore_index=True)
-    folder = table["model"].str.partition(f"_{CONFIDENCE}_")
+    folder = table["model"].str.partition(f"_{S_TOK}_")
     prompt = folder[2].str.partition("_")
     whole = table["condition"] == "clean"
     repeated = whole & ((table["method"] == "M3") | (prompt[2] == "chars160"))
@@ -205,7 +205,7 @@ def decision_table(decisions: dict[str, dict[str, Any]]) -> pd.DataFrame:
     """
 
     rows = [
-        {"rule": name, "model": folder.split(f"_{CONFIDENCE}_")[0], "quantity": key, "value": float(value)}
+        {"rule": name, "model": folder.split(f"_{S_TOK}_")[0], "quantity": key, "value": float(value)}
         for name, decision in decisions.items()
         for folder, model in decision["models"].items()
         for key, value in model.items()

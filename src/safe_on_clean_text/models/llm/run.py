@@ -12,8 +12,8 @@ from safe_on_clean_text.config import load_config
 from safe_on_clean_text.degradations import load_llm_texts, select_condition_texts
 from safe_on_clean_text.models.llm.cache import AnswerCache, cache_key, drop_rows_written_since
 from safe_on_clean_text.models.llm.clients import APIModel, LocalModel, api_cost, build_model
-from safe_on_clean_text.models.llm.confidence import METHOD, generation_settings
-from safe_on_clean_text.models.llm.prompts import answer_prefix, build_messages, plan_prompts
+from safe_on_clean_text.models.llm.confidence import S_TOK, generation_settings
+from safe_on_clean_text.models.llm.prompts import build_messages, plan_prompts
 from safe_on_clean_text.models.metal_guard import run_guarded
 from safe_on_clean_text.provenance import timestamp
 
@@ -51,11 +51,20 @@ def planned_examples(config: dict, entry: dict[str, Any]) -> list[tuple[Any, str
     return examples
 
 
-def summarize_answers(rows: list[dict[str, Any]], prompt_id: str) -> pd.DataFrame:
+def missing_variants(frame: pd.DataFrame, llm_config: dict) -> tuple[pd.Series, pd.Series]:
     """
-    Per (split, condition): n, unparsed answers, mean mass and shares of rows with mass < 0.9 and < 0.5
-    (no exclusions) and, for GPT, examples whose Yes/No variants were missing from the top
-    logprobs (any variant; a whole label).
+    Answers of an API model where any variant of Yes or No, or every variant of one of them, was not in the top list.
+    """
+
+    missing_yes, missing_no = frame["n_missing_yes"], frame["n_missing_no"]
+    whole_label = (missing_yes == len(llm_config["yes_tokens"])) | (missing_no == len(llm_config["no_tokens"]))
+    return (missing_yes + missing_no) > 0, whole_label
+
+
+def summarize_answers(rows: list[dict[str, Any]], prompt_id: str, llm_config: dict) -> pd.DataFrame:
+    """
+    Per (split, condition): n, answers without a score, mean mass, shares of rows with mass < 0.9 and < 0.5 and, for API
+    models, the counts of `missing_variants`.
     """
 
     frame = pd.DataFrame(rows)
@@ -70,8 +79,7 @@ def summarize_answers(rows: list[dict[str, Any]], prompt_id: str) -> pd.DataFram
         "share_mass_below_0.5": ("mass_below_0.5", "mean"),
     }
     if "n_missing_yes" in frame:
-        frame["any_variant_missing"] = (frame["n_missing_yes"] + frame["n_missing_no"]) > 0
-        frame["label_missing"] = (frame["n_missing_yes"] == 4) | (frame["n_missing_no"] == 4)
+        frame["any_variant_missing"], frame["label_missing"] = missing_variants(frame, llm_config)
         aggregations["any_variant_missing"] = ("any_variant_missing", "sum")
         aggregations["label_missing"] = ("label_missing", "sum")
     out = frame.groupby(["split", "condition"], sort=False).agg(**aggregations).reset_index()
@@ -88,7 +96,7 @@ def answer_run_plan(config: dict, model_key: str) -> None:
     summaries = []
     for entry in plan_entries(llm_config, model_key):
         examples = planned_examples(config, entry)
-        cache = AnswerCache(cache_dir / f"{METHOD}.jsonl.gz")
+        cache = AnswerCache(cache_dir / f"{S_TOK}.jsonl.gz")
         for prompt_id in plan_prompts(settings, entry):
             rows: list[dict[str, Any]] = []
             start = time.perf_counter()
@@ -101,15 +109,14 @@ def answer_run_plan(config: dict, model_key: str) -> None:
                     examples[offset : offset + CHUNK],
                     llm_config,
                     cache,
-                    prefix=answer_prefix(llm_config, model_key),
                     workers=workers,
                 )
                 print(
-                    f"[{timestamp()}] {model_key} {METHOD} {prompt_id}: {len(rows)}/{len(examples)} "
+                    f"[{timestamp()}] {model_key} {S_TOK} {prompt_id}: {len(rows)}/{len(examples)} "
                     f"(+{model.calls - calls_before} calls, {time.perf_counter() - start:.0f} s)",
                     flush=True,
                 )
-            summaries.append(summarize_answers(rows, prompt_id))
+            summaries.append(summarize_answers(rows, prompt_id, llm_config))
 
     summary = pd.concat(summaries, ignore_index=True)
     output = Path(llm_config["output_dir"]) / f"{model_key}_run_summary.csv"
@@ -166,45 +173,46 @@ def run_as_worker(config: dict, models: list[str], llm_command: list[str]) -> No
 
 
 def answer_examples(
-    model: LocalModel | APIModel,
+    model: LocalModel | APIModel | None,
     settings: dict,
     prompt_id: str,
     examples: list[tuple[Any, str, str, str]],
     llm_config: dict,
     cache: AnswerCache,
-    prefix: str = "",
     workers: int = 1,
 ) -> list[dict[str, Any]]:
     """
     Answers for (id, split, condition, text) examples, in order, from the cache when present (no model call).
-    Rows hold no text; "seconds" is the wall time of the original call, "written_at" its Unix time.
-    workers > 1 answers in parallel threads (API models only).
+    Without a model every answer must be in the cache. Rows hold no text; "seconds" is the wall time of the original call,
+    "written_at" its Unix time. workers > 1 answers in parallel threads (API models only).
     """
 
-    key_settings = generation_settings(llm_config, settings, prefix, prompt_id)
+    key_settings = generation_settings(llm_config, settings, prompt_id)
 
     def answer(example: tuple[Any, str, str, str]) -> dict[str, Any]:
         example_id, split_name, condition, text = example
         messages = build_messages(llm_config, prompt_id, text)
-        key = cache_key(settings["name"], METHOD, messages, key_settings)
+        key = cache_key(settings["name"], S_TOK, messages, key_settings)
         row = cache.get(key)
         if row is None:
+            if model is None:
+                raise RuntimeError(f"no cached answer for {example_id}, {condition}, {prompt_id}: run `llm run` first")
             start = time.perf_counter()
-            result = model.s_tok(messages, prefix, key_settings.get("unsure", []))
+            result = model.s_tok(messages, key_settings.get("unsure", []))
             row = {
                 "key": key,
                 "id": example_id,
                 "split": split_name,
                 "condition": condition,
                 "prompt": prompt_id,
-                "answer_prefix": prefix,
+                "answer_prefix": key_settings["answer_prefix"],
                 **result,
                 "seconds": round(time.perf_counter() - start, 4),
                 "written_at": round(time.time(), 3),
             }
             cache.put(row)
-        # Identical prompts (e.g. a degradation that left the text unchanged) share one cached answer;
-        # the identity fields always come from this example.
+        # Identical prompts (a cut that left the text unchanged) share one cached answer, so the identity fields come from
+        # this example. In parallel threads they can be asked twice; the last row in the file counts.
         return {**row, "id": example_id, "split": split_name, "condition": condition}
 
     if workers == 1:

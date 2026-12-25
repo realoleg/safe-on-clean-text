@@ -18,7 +18,7 @@ from safe_on_clean_text.evaluation.answers import (
     summary_table,
 )
 from safe_on_clean_text.evaluation.resplits import Replicates, load_resplits, pool_frames
-from safe_on_clean_text.models.llm.confidence import METHOD as CONFIDENCE
+from safe_on_clean_text.models.llm.confidence import S_TOK
 
 SUMMARY = ["median", "q025", "q975"]
 # The rule in unsure_remedy.csv where posts whose most likely answer is "Can't tell" also go to the queue.
@@ -141,7 +141,7 @@ def prompt_tables(config: dict, n_replicates: int | None = None) -> dict[str, pd
     conditions = ["clean", plan["condition"]]
 
     def stored(model: str, prompt: str) -> pd.DataFrame:
-        (path,) = run_paths(config, f"{model}_{CONFIDENCE}_{prompt}")
+        (path,) = run_paths(config, f"{model}_{S_TOK}_{prompt}")
         return pd.read_csv(path)
 
     tables: dict[str, list[pd.DataFrame]] = {}

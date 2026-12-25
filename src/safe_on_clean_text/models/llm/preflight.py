@@ -11,12 +11,13 @@ from safe_on_clean_text.data.splits import load_split
 from safe_on_clean_text.degradations import load_llm_texts, select_condition_texts
 from safe_on_clean_text.models.llm.cache import AnswerCache
 from safe_on_clean_text.models.llm.clients import api_cost, build_model
-from safe_on_clean_text.models.llm.confidence import METHOD
-from safe_on_clean_text.models.llm.prompts import answer_prefix, plan_prompts
+from safe_on_clean_text.models.llm.confidence import S_TOK
+from safe_on_clean_text.models.llm.prompts import plan_prompts
 from safe_on_clean_text.models.llm.run import (
     answer_examples,
     check_models,
     local_models,
+    missing_variants,
     plan_entries,
     planned_examples,
     run_as_worker,
@@ -42,14 +43,16 @@ def check_examples(config: dict) -> tuple[list[tuple[Any, str, str, str]], dict[
     return examples, dict(zip(sample["id"].astype(int), sample["label"].astype(int)))
 
 
-def summary_rows(name: str, rows: list[dict[str, Any]], labels: dict[int, int]) -> list[tuple[str, str, Any]]:
+def summary_rows(
+    name: str, rows: list[dict[str, Any]], labels: dict[int, int], llm_config: dict
+) -> list[tuple[str, str, Any]]:
     """
     Mean mass, accuracy at p(stress) > 0.5 on clean texts, answers in the expected form, seconds and tokens per example.
     """
 
     frame = pd.DataFrame(rows)
     clean = frame[frame["condition"] == "clean"]
-    scope = f"{name}/{METHOD}/prefix={rows[0]['answer_prefix']!r}"
+    scope = f"{name}/{S_TOK}/prefix={rows[0]['answer_prefix']!r}"
     out = [
         (scope, "n", len(frame)),
         (scope, "accuracy_at_0.5", round(float(((clean["p_stress"] > 0.5) == clean["id"].map(labels)).mean()), 4)),
@@ -69,12 +72,9 @@ def summary_rows(name: str, rows: list[dict[str, Any]], labels: dict[int, int]) 
     if "n_top_tokens" in frame:
         out.append((scope, "max_top_tokens", int(frame["n_top_tokens"].max())))
     if "n_missing_yes" in frame:
-        out.append(
-            (scope, "examples_any_variant_missing", int(((frame["n_missing_yes"] + frame["n_missing_no"]) > 0).sum()))
-        )
-        out.append(
-            (scope, "examples_label_missing", int(((frame["n_missing_yes"] == 4) | (frame["n_missing_no"] == 4)).sum()))
-        )
+        any_variant, whole_label = missing_variants(frame, llm_config)
+        out.append((scope, "examples_any_variant_missing", int(any_variant.sum())))
+        out.append((scope, "examples_label_missing", int(whole_label.sum())))
     if "n_prompt_tokens" in frame:
         out.append((scope, "mean_prompt_tokens", round(float(frame["n_prompt_tokens"].mean()), 1)))
     if "n_completion_tokens" in frame:
@@ -149,41 +149,31 @@ def preflight(config: dict, models: list[str]) -> None:
     for name in models:
         settings = llm_config["model_settings"][name]
         model = build_model(llm_config, name)
-        cache = AnswerCache(cache_dir / name / f"{METHOD}.jsonl.gz")
+        cache = AnswerCache(cache_dir / name / f"{S_TOK}.jsonl.gz")
         volume = sum(
             len(plan_prompts(settings, entry)) * len(planned_examples(config, entry))
             for entry in plan_entries(llm_config, name)
         )
-        report.append(("volume", name, f"{METHOD}_examples", volume))
+        report.append(("volume", name, f"{S_TOK}_examples", volume))
         model_rows = []
         for prompt_id in plan_prompts(settings, llm_config["check"]):
-            prefixes = [answer_prefix(llm_config, name)]
-            if settings["client"] == "local":
-                prefixes.append(llm_config["answer_prefix"])  # tried only if the first one is not enough
-            for prefix in prefixes:
-                rows = answer_examples(model, settings, prompt_id, examples, llm_config, cache, prefix=prefix)
-                report += [
-                    ("check", scope, key, value)
-                    for scope, key, value in summary_rows(f"{name}/{prompt_id}", rows, labels)
-                ]
-                mass = float(np.mean([row["mass"] + row.get("p_unsure", 0.0) for row in rows]))
-                if mass >= threshold:
-                    break
-            report.append(("decision", f"{name}/{prompt_id}", "s_tok_answer_prefix", rows[0]["answer_prefix"]))
+            rows = answer_examples(model, settings, prompt_id, examples, llm_config, cache)
+            report += [("check", *row) for row in summary_rows(f"{name}/{prompt_id}", rows, labels, llm_config)]
+            mass = float(np.mean([row["mass"] + row.get("p_unsure", 0.0) for row in rows]))
             report.append(("decision", f"{name}/{prompt_id}", "s_tok_mass_ok", mass >= threshold))
             answers[f"{name} {prompt_id}"] = rows
             model_rows += rows
 
         seconds = float(np.mean([row["seconds"] for row in model_rows]))
         report.append(
-            ("estimate", f"{name}/{METHOD}", "full_volume_hours_sequential", round(volume * seconds / 3600, 2))
+            ("estimate", f"{name}/{S_TOK}", "full_volume_hours_sequential", round(volume * seconds / 3600, 2))
         )
         if settings["client"] == "api":
             tokens_in = sum(row["n_prompt_tokens"] for row in model_rows)
             tokens_out = sum(row["n_completion_tokens"] for row in model_rows)
             cost = api_cost(settings, tokens_in, tokens_out)
-            report.append(("cost", f"{name}/{METHOD}", "check_usd", round(cost, 5)))
-            report.append(("cost", f"{name}/{METHOD}", "full_volume_usd", round(cost / len(model_rows) * volume, 2)))
+            report.append(("cost", f"{name}/{S_TOK}", "check_usd", round(cost, 5)))
+            report.append(("cost", f"{name}/{S_TOK}", "full_volume_usd", round(cost / len(model_rows) * volume, 2)))
         report.append(("calls", name, "model_calls_this_run", model.calls))
 
     table = pd.DataFrame(report, columns=["section", "scope", "key", "value"])

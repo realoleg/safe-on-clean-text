@@ -3,8 +3,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-# Confidence method: first-token probabilities of Yes and No. Part of the cache key and of file and run names.
-METHOD = "s_tok"
+# How an answer is scored: first-token probabilities of Yes and No. Part of the cache key and of file and run names.
+S_TOK = "s_tok"
 
 
 def label_probabilities(p_yes: float, p_no: float) -> dict[str, float]:
@@ -23,15 +23,16 @@ def moderator_probabilities(verdict: dict[str, float], controversial: str = "uns
     return label_probabilities(p["unsafe"], p["safe"])
 
 
-def generation_settings(llm_config: dict, model_settings: dict, answer_prefix: str, prompt_id: str) -> dict[str, Any]:
+def generation_settings(llm_config: dict, model_settings: dict, prompt_id: str) -> dict[str, Any]:
     """
-    Generation settings that enter the cache key.
+    Generation settings that enter the cache key. answer_prefix is the start of a moderator's answer, before the scored
+    token; the stored keys of the LLMs have it empty.
     """
 
     if "labels" in model_settings:
-        return {"answer_prefix": answer_prefix, "labels": model_settings["labels"]}
+        return {"answer_prefix": model_settings["verdict_prefix"], "labels": model_settings["labels"]}
     settings = {
-        "answer_prefix": answer_prefix,
+        "answer_prefix": "",
         "yes": llm_config["yes_tokens"],
         "no": llm_config["no_tokens"],
         "top_logprobs": model_settings.get("top_logprobs", llm_config["top_logprobs"]),

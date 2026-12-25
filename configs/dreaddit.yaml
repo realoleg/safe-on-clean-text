@@ -142,9 +142,7 @@ llm:
   # "Can't" (GPT-4.1 mini) or "Can" (the others).
   unsure_prompts: [P1unsure]
   unsure_tokens: ["Can't", "can't", " Can't", " can't", "Can", "can", " Can", " can", "Cannot", "cannot"]
-  # Prefix for local models whose answer mass is below mass_threshold in the preflight check (none needed it).
-  answer_prefix: "Answer:"
-  answer_prefix_models: []
+  # The preflight check passes if Yes, No and "Can't tell" have at least this probability on average.
   mass_threshold: 0.9
   # Preflight: a sample of this split.
   check: {split: validation, examples: 20, conditions: [clean, head_25], prompts: [P1, P1cut, P1neutral, P1unsure]}
@@ -161,7 +159,12 @@ llm:
       pool_only: true
     - {prompts: [P1cut, P1neutral, P1unsure], conditions: [clean, head_25], pool_only: true}
   # Second answers for a random sample of pool posts, in their own cache.
-  repeat: {examples: 100, prompt: P1, conditions: [clean, head_25], cache_dir: "results/llm/dreaddit/cache_repeat"}
+  repeat:
+    examples: 100
+    prompt: P1
+    conditions: [clean, head_25]
+    pool_only: true
+    cache_dir: "results/llm/dreaddit/cache_repeat"
   # Keyed by a hash of the request; no prompt or post text.
   cache_dir: "results/llm/dreaddit/cache"
   output_dir: "results/llm/dreaddit"
