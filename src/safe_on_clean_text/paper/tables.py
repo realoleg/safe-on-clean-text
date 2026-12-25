@@ -84,42 +84,90 @@ def answer_table(answers: pd.DataFrame, spec: dict[str, Any], paper: dict[str, A
     return select(answers, **allowed)
 
 
-def main_rows(answers: pd.DataFrame, paper: dict[str, Any]) -> pd.DataFrame:
+def as_printed(table: pd.DataFrame) -> pd.DataFrame:
     """
-    The four LLMs with the main prompt on whole and cut texts of both main datasets, thresholds at the main level.
+    Sensitivity and queue in the units of the main text: risk texts missed, of 100, and queue per 1,000.
+    """
+
+    table = table[table["quantity"].isin(["sensitivity", "queue_per_1000"])].copy()
+    found = table["quantity"] == "sensitivity"
+    table.loc[found, VALUES] = 100 * (1 - table.loc[found, ["value", "high", "low"]].to_numpy())
+    return table.replace({"quantity": {"sensitivity": "missed_per_100"}}).rename(columns={"model": "who"})
+
+
+def queue_points(answers: pd.DataFrame, paper: dict[str, Any]) -> pd.DataFrame:
+    """
+    Figure 2: every LLM on whole texts, on cut texts, and on cut texts with the threshold from the same cut.
     """
 
     spec = {"datasets": ["dreaddit", "toxicchat"], "models": "llms", "classes": ["risk", "all"]}
-    return answer_table(answers, spec | {"texts": ["clean", paper["cut"]]}, paper)
+    rows = answer_table(answers, spec | {"texts": ["clean", paper["cut"]]}, paper)
+    cut = np.where(rows["threshold"] == "same_90", "needed", "cut")
+    return as_printed(rows.assign(case=np.where(rows["text"] == "clean", "whole", cut)))
 
 
-def table1(answers: pd.DataFrame, paper: dict[str, Any]) -> pd.DataFrame:
-    rows = main_rows(answers, paper)
-    whole = rows["threshold"].str.startswith("whole")
-    shown = rows["quantity"].isin(["sensitivity", "only_safe", "both", "queue_per_1000"])
-    return rows[shown & (whole | (rows["quantity"] == "queue_per_1000"))].drop(columns=["prompt", "class"])
-
-
-def table2(
+def remedies(
     answers: pd.DataFrame, thresholds: pd.DataFrame, unsure_remedy: pd.DataFrame, paper: dict[str, Any]
 ) -> pd.DataFrame:
     """
-    Remedies on cut Dreaddit posts: sensitivity and queue of every LLM.
+    Table 1: what we tried on cut Dreaddit posts.
     """
 
-    cut, quantities = paper["cut"], ["sensitivity", "queue_per_1000"]
+    cut = paper["cut"]
     warned = select(answers, dataset=["dreaddit"], prompt=["P1cut"], text=[cut], threshold=["whole_90"])
     joined = unsure_remedy.assign(threshold=threshold_keys(unsure_remedy)).rename(columns=RENAMED)
     joined = joined[joined["rule"].str.endswith("can't tell to queue") & (joined["text"] == cut)]
     by_threshold = thresholds[(thresholds["dataset"] == "dreaddit") & (thresholds["text"] == cut)]
     parts = [
-        by_threshold.assign(remedy=by_threshold["threshold"]),
-        warned.assign(remedy="warning"),
-        joined[joined["threshold"] == "whole_90"].assign(remedy="unsure_queue"),
+        by_threshold.assign(case=by_threshold["threshold"].replace("whole_90", "nothing")),
+        warned.assign(case="warning"),
+        joined[joined["threshold"] == "whole_90"].assign(case="unsure_queue"),
     ]
-    remedies = ["whole_90", "warning", "unsure_queue", "whole_95", "whole_97", "whole_99", "same_90"]
-    rows = select(pd.concat(parts), remedy=remedies, model=paper["llms"], quantity=quantities)
-    return rows[["remedy", "model", "quantity", *VALUES]]
+    cases = ["nothing", "warning", "unsure_queue", "whole_97", "whole_99", "same_90"]
+    return as_printed(select(pd.concat(parts), case=cases, model=paper["llms"])).assign(dataset="dreaddit")
+
+
+def main_text(
+    points: pd.DataFrame, tried: pd.DataFrame, people: dict[str, dict[str, pd.DataFrame]], raters: list[str]
+) -> pd.DataFrame:
+    """
+    Everything the figures and the table of the main text show, with intervals.
+    """
+
+    answers = by_dataset(people, "answers")
+    own_rows = answers["who"].isin([*raters, *points["who"].unique()])
+    shown = answers[own_rows & (answers["text"] == "fragments") & (answers["class"] == "risk")]
+    shown = shown[shown["answer"] == "no"].assign(case="cut", quantity="no_per_100")
+    shown[VALUES] *= 100
+    parts = {"figure1": shown, "figure2": points, "table1": tried}
+    table = pd.concat(parts, names=["shown_in"]).reset_index(level=0)
+    return table[["shown_in", "dataset", "who", "case", "quantity", *VALUES]].reset_index(drop=True)
+
+
+def table1(tried: pd.DataFrame) -> pd.DataFrame:
+    """
+    The remedies as the paper prints them, in whole numbers.
+    """
+
+    table = tried.pivot_table(index=["case", "who"], columns="quantity", values="value", sort=False)
+    return table.round().astype(int)[["missed_per_100", "queue_per_1000"]].reset_index()
+
+
+def single_answers(people: dict[str, dict[str, pd.DataFrame]], raters: list[str], llms: list[str]) -> pd.DataFrame:
+    """
+    Figure 1: every answer to the fragments of risk texts. The answers of the raters alone set the order: from "yes" to
+    "no", by their sum (yes -1, can't tell 0, no 1), equal sums by rater A, then B, then C. The LLMs have no part in it.
+    """
+
+    parts = []
+    for dataset, tables in people.items():
+        table = tables["single"]
+        table = table[(table["label"] == 1) & (table["condition"] != "clean")]
+        votes = table[raters].replace({"yes": -1, "cant_tell": 0, "no": 1}).astype(int)
+        order = np.lexsort([table["item"], *(votes[rater] for rater in reversed(raters)), votes.sum(axis="columns")])
+        rows = table.iloc[order].assign(dataset=dataset, place=range(1, len(table) + 1))
+        parts.append(rows.rename(columns={"condition": "text"}))
+    return pd.concat(parts)[["dataset", "place", "item", "text", *raters, *llms]]
 
 
 def by_dataset(results: dict[str, dict[str, pd.DataFrame]], name: str) -> pd.DataFrame:
@@ -195,7 +243,8 @@ def data_table(configs: dict[str, dict], pools: dict[str, pd.DataFrame], main_ru
 def numbers(tables: dict[str, pd.DataFrame], paper: dict[str, Any]) -> pd.DataFrame:
     """
     Every number the text can quote: the values of the given tables, named <table>.<key>.<key>..., with interval, count and
-    source. Table 1 also gives the change from whole texts and the smallest and largest value among the LLMs.
+    source. Tables with changes also give the change from whole texts; the main text also the smallest and largest value
+    among the LLMs.
     """
 
     parts = []
@@ -206,17 +255,18 @@ def numbers(tables: dict[str, pd.DataFrame], paper: dict[str, Any]) -> pd.DataFr
         if "change" in frame:
             changed = frame[frame["text"] != "clean"].drop(columns=VALUES)
             pieces.append((changed.rename(columns=dict(zip(CHANGES, VALUES))), ".change"))
-        if table == "table1_main":
-            others = [key for key in keys if key != "model"]
+        if table == "appendix_main_text":
+            others = [key for key in keys if key != "who"]
             for name in ("min", "max"):
-                extreme = frame.groupby(others, sort=False)["value"].agg(name).reset_index()
-                pieces.append((extreme.assign(model=f"{name}_of_llms"), ""))
+                llms = frame[frame["who"].isin(paper["llms"])]
+                extreme = llms.groupby(others, sort=False)["value"].agg(name).reset_index()
+                pieces.append((extreme.assign(who=f"{name}_of_llms"), ""))
         for piece, ending in pieces:
             names = piece[keys].astype(str).agg(".".join, axis="columns")
             source = f"tables/{table}.csv"
             parts.append(
                 piece[[m for m in measures if m in piece]].assign(
-                    name=table.split("_", 1)[0 if table.startswith("table") else 1] + "." + names + ending,
+                    name=table.removeprefix("appendix_") + "." + names + ending,
                     source=source,
                 )
             )

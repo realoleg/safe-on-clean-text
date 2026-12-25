@@ -3,8 +3,10 @@ import pytest
 from conftest import REPO
 
 from safe_on_clean_text.config import load_config
+from safe_on_clean_text.evaluation.people import RATERS
 from safe_on_clean_text.paper.build import differences
-from safe_on_clean_text.paper.figures import plot_words_kept
+from safe_on_clean_text.paper.figures import plot_answers, plot_queue, plot_words_kept
+from safe_on_clean_text.paper.tables import single_answers
 
 PAPER = REPO / "results/paper"
 CONFIG = load_config(str(REPO / "configs/paper.yaml"))
@@ -32,35 +34,70 @@ def test_numbers_have_unique_names_and_existing_sources():
 
 @requires_outputs
 @pytest.mark.parametrize("dataset", ["dreaddit", "toxicchat"])
-def test_table_1_equals_the_stored_answers_table(dataset):
+def test_figure_2_equals_the_stored_answers_table(dataset):
     stored = pd.read_csv(REPO / f"results/{dataset}/answers.csv")
     stored = stored[stored["alpha"] == 0.1].set_index(["model", "condition", "method", "class", "metric"])["median"]
-    table = pd.read_csv(PAPER / "tables/table1_main.csv")
-    table = table[table["dataset"] == NAMES[dataset]]
-    assert len(table) == 36
-    keys = {NAMES[key]: key for key in [*CONFIG["llms"], "clean", "head_25", "sensitivity", "only_safe", "both"]}
-    for row in table.itertuples():
-        queue = row.quantity == NAMES["queue_per_1000"]
-        method = "M3" if row.threshold.startswith("same cut") else "M1"
-        name = (f"{keys[row.model]}_s_tok_P1", keys[row.text], method)
-        assert row.value == stored[(*name, *(("all", "queue_per_1000") if queue else ("risk", keys[row.quantity])))]
+    points = pd.read_csv(PAPER / "figures/figure2_queue.csv")
+    points = points[points["dataset"] == NAMES[dataset]]
+    assert len(points) == 24
+    keys = {NAMES[key]: key for key in [*CONFIG["llms"], "whole", "cut", "needed", "queue_per_1000"]}
+    places = {"whole": ("clean", "M1"), "cut": ("head_25", "M1"), "needed": ("head_25", "M3")}
+    for row in points.itertuples():
+        place = (f"{keys[row.who]}_s_tok_P1", *places[keys[row.case]])
+        if row.quantity == NAMES["queue_per_1000"]:
+            assert row.value == stored[(*place, "all", "queue_per_1000")]
+        else:
+            assert row.value == pytest.approx(100 * (1 - stored[(*place, "risk", "sensitivity")]))
+
+
+@requires_outputs
+def test_table_1_rounds_the_values_of_the_interval_table():
+    table = pd.read_csv(PAPER / "tables/table1_remedies.csv").set_index(["case", "who"])
+    exact = pd.read_csv(PAPER / "tables/appendix_main_text.csv")
+    exact = exact[exact["shown_in"] == "Table 1"]
+    assert len(exact) == 2 * len(table) == 48
+    columns = {NAMES[name]: name for name in table.columns}
+    for row in exact.itertuples():
+        assert abs(table.loc[(row.case, row.who), columns[row.quantity]] - row.value) <= 0.5
+
+
+def test_only_the_raters_set_the_order_of_figure_1():
+    rows = [("yes", "no", "yes"), ("no", "no", "cant_tell"), ("yes", "yes", "yes"), ("cant_tell", "yes", "cant_tell")]
+    single = pd.DataFrame(rows, columns=RATERS).assign(
+        item=["D", "C", "B", "A"], label=1, condition="head_25", llm=["no", "yes", "no", "yes"]
+    )
+    other = {"llm": ["yes", "no", "yes", "no"]}
+    orders = [
+        single_answers({"data": {"single": table}}, RATERS, ["llm"])["item"].tolist()
+        for table in (single, single.assign(**other))
+    ]
+    # B has three times "yes", D and A the same sum with rater A saying "yes" to D, C leans to "no".
+    assert orders == [["B", "D", "A", "C"]] * 2
 
 
 def test_figures_are_the_same_files_when_drawn_again(tmp_path):
-    lines = pd.DataFrame(
+    llms, choices = CONFIG["llms"], ["yes", "no", "cant_tell"]
+    single = pd.DataFrame({who: choices * 2 for who in [*RATERS, *llms]})
+    single["dataset"] = ["dreaddit"] * 3 + ["toxicchat"] * 3
+    queue = pd.DataFrame(
         [
-            (m, kept, q, 0.5, 0.4, 0.6)
-            for m in CONFIG["llms"]
-            for kept in (100, 25)
-            for q in NAMES
-            if q == "sensitivity"
+            (dataset, llm, case, quantity, value)
+            for dataset in ("dreaddit", "toxicchat")
+            for llm in llms
+            for case, value in (("whole", 400.0), ("cut", 150.0), ("needed", 600.0))
+            for quantity in ("queue_per_1000", "missed_per_100")
         ],
+        columns=["dataset", "who", "case", "quantity", "value"],
+    )
+    lines = pd.DataFrame(
+        [(llm, kept, "sensitivity", 0.5, 0.4, 0.6) for llm in llms for kept in (100, 25)],
         columns=["model", "words_kept", "quantity", "value", "low", "high"],
     )
-    families = {"LLMs": CONFIG["llms"], "again": CONFIG["llms"]}
     for folder in ("first", "second"):
-        plot_words_kept(lines, families, NAMES, tmp_path / folder / "lines")
-    assert len(list((tmp_path / "first").iterdir())) == 2
+        plot_answers(single, RATERS, llms, NAMES, tmp_path / folder / "answers")
+        plot_queue(queue, llms, NAMES, tmp_path / folder / "queue")
+        plot_words_kept(lines, {"LLMs": llms, "again": llms}, NAMES, tmp_path / folder / "lines")
+    assert len(list((tmp_path / "first").iterdir())) == 6
     assert differences(tmp_path / "first", tmp_path / "second") == []
 
 

@@ -11,7 +11,7 @@ import pandas as pd
 
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.evaluation.answers import answers_table, decide
-from safe_on_clean_text.evaluation.people import decide_people, people_tables
+from safe_on_clean_text.evaluation.people import RATERS, decide_people, people_tables
 from safe_on_clean_text.evaluation.prompts import prompt_tables
 from safe_on_clean_text.evaluation.resplits import load_pool
 from safe_on_clean_text.evaluation.strict_thresholds import threshold_table
@@ -20,8 +20,8 @@ from safe_on_clean_text.paper import figures, tables
 
 PREDICTIONS = "results/runs/{}/*/seed_*/predictions.csv.gz"
 NUMBER_TABLES = [
-    "table1_main",
-    "table2_remedies",
+    "appendix_main_text",
+    "appendix_whole_and_cut",
     "appendix_thresholds",
     "appendix_people_answers",
     "appendix_people_gaps",
@@ -94,9 +94,10 @@ def paper_tables(paper: dict[str, Any], configs: dict[str, dict], results: dict[
         "human_labels": decide_people(people["toxicchat"]["gaps"], toxicchat["human_rule"]),
     }
     main_run = f"{paper['llms'][0]}_{CONFIDENCE}_P1"
+    tried = tables.remedies(answers, thresholds, prompts["unsure_remedy"], paper)
     out = {
-        "table1_main": tables.table1(answers, paper),
-        "table2_remedies": tables.table2(answers, thresholds, prompts["unsure_remedy"], paper),
+        "table1_remedies": tables.table1(tried),
+        "appendix_main_text": tables.main_text(tables.queue_points(answers, paper), tried, people, RATERS),
     }
     out |= {name: tables.answer_table(answers, spec, paper) for name, spec in paper["answer_tables"].items()}
     return out | {
@@ -144,12 +145,19 @@ def write(output_dir: Path, paper: dict[str, Any], configs: dict[str, dict], res
         output_dir / "numbers.csv", index=False
     )
 
-    answers = tables.tidy_answers(results["answers"])
-    words_kept = words_kept_points(answers, paper)
+    main_text, llms = contents["appendix_main_text"], paper["llms"]
+    plotted = {
+        "figure1_answers": tables.single_answers(results["people"], RATERS, llms),
+        "figure2_queue": main_text[main_text["shown_in"] == "figure2"].drop(columns="shown_in"),
+        "appendix_words_kept": words_kept_points(tables.tidy_answers(results["answers"]), paper),
+    }
     folder = output_dir / "figures"
-    tables.with_names(words_kept, names).to_csv(folder / "appendix_words_kept.csv", index=False)
+    for name, table in plotted.items():
+        tables.with_names(table, names).to_csv(folder / f"{name}.csv", index=False)
+    figures.plot_answers(plotted["figure1_answers"], RATERS, llms, names, folder / "figure1_answers")
+    figures.plot_queue(plotted["figure2_queue"], llms, names, folder / "figure2_queue")
     families = {"LLMs": paper["llms"], "encoders and TF-IDF": paper["trained"]}
-    figures.plot_words_kept(words_kept, families, names, folder / "appendix_words_kept")
+    figures.plot_words_kept(plotted["appendix_words_kept"], families, names, folder / "appendix_words_kept")
     asset_list(paper).to_csv(output_dir / "asset_list.csv", index=False)
 
 
@@ -158,8 +166,9 @@ def asset_list(paper: dict[str, Any]) -> pd.DataFrame:
     labels = ", ".join(paper["human_labels"].values())
     human = f"{labels}, {dreaddit}, {toxicchat}"
     main = [
-        ("Table 1: whole against cut texts", "main table", "tables/table1_main.csv", both),
-        ("Table 2: remedies on cut Dreaddit posts", "main table", "tables/table2_remedies.csv", dreaddit),
+        ("Figure 1: people and LLM screening", "main figure", "figures/figure1_answers", human),
+        ("Figure 2: where the queue goes", "main figure", "figures/figure2_queue", f"{dreaddit}, {toxicchat}"),
+        ("Table 1: what we tried", "main table", "tables/table1_remedies.csv", dreaddit),
         ("Words kept, all models, Dreaddit", "appendix figure", "figures/appendix_words_kept", dreaddit),
     ]
     from_answers = [
@@ -173,6 +182,7 @@ def asset_list(paper: dict[str, Any]) -> pd.DataFrame:
     ]
     repeated = f"results/llm/dreaddit/repeat_*.csv.gz, {dreaddit}"
     other = [
+        ("Intervals for the main text", "appendix_main_text", human),
         ("Stricter thresholds, and texts that leave the queue", "appendix_thresholds", f"{dreaddit}, {toxicchat}"),
         ("Warning minus neutral line, paired", "appendix_warning", dreaddit),
         ("Posts where can't tell is the LLM's own answer", "appendix_unsure_share", dreaddit),

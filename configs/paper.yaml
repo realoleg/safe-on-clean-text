@@ -28,7 +28,9 @@ moderators:
 # Names a reader sees, the same in every table and figure.
 names:
   dreaddit: "Dreaddit"
+  dreaddit_fragments: "Dreaddit: first or last quarter of 100 posts labelled as stress"
   toxicchat: "ToxicChat"
+  toxicchat_fragments: "ToxicChat: first quarter of 100 messages labelled as toxic"
   sdcnl: "SDCNL"
   qwen: "Qwen3-4B"
   gemma: "Gemma 4 E4B"
@@ -46,7 +48,6 @@ names:
   P3: "third wording"
   P1cut: "warning that the post may be cut off"
   P1neutral: "neutral line"
-  P1unsure: "can't tell offered"
   template: "own template"
   clean: "whole text"
   head_75: "first 75%"
@@ -72,6 +73,8 @@ names:
   both: "both labels"
   empty: "empty"
   sensitivity: "sensitivity"
+  missed_per_100: "missed risk texts of 100"
+  no_per_100: "no or only safe of 100"
   queue_per_1000: "queue per 1,000"
   leaves_queue: "share of the changes that leave the queue"
   queue_ratio: "queue as a multiple of the whole-text queue"
@@ -94,11 +97,24 @@ names:
   median_change: "median change of P(Yes)"
   p95_change: "95th percentile of the change"
   share_changed_sides: "share that changes sides"
+  figure1: "Figure 1"
+  figure2: "Figure 2"
+  table1: "Table 1"
+  whole: "whole text"
+  cut: "cut text"
+  needed: "cut text, threshold from the same cut"
+  nothing: "nothing"
   warning: "warning in the prompt"
   unsure_queue: "can't tell joins the queue"
 
 # Tables cut out of the answers table: rows to keep, with lists of allowed values. alphas: default the main one.
 answer_tables:
+  appendix_whole_and_cut:
+    title: "Whole against cut texts"
+    datasets: [dreaddit, toxicchat]
+    models: llms
+    texts: [clean, head_25]
+    classes: [risk, all]
   appendix_alpha:
     title: "Other levels: 95% and 80%"
     datasets: [dreaddit, toxicchat]
