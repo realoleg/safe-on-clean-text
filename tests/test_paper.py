@@ -8,7 +8,7 @@ from safe_on_clean_text.config import load_config
 from safe_on_clean_text.evaluation.people import RATERS
 from safe_on_clean_text.paper.build import differences
 from safe_on_clean_text.paper.figures import plot_answers, plot_queue, plot_words_kept
-from safe_on_clean_text.paper.tables import single_answers
+from safe_on_clean_text.paper.tables import as_printed, queue_points, single_answers
 
 PAPER = REPO / "results/paper"
 CONFIG = load_config(str(REPO / "configs/paper.yaml"))
@@ -79,7 +79,7 @@ def test_only_the_raters_set_the_order_of_figure_1():
 
 def test_figures_are_the_same_files_when_drawn_again(tmp_path):
     llms, choices = CONFIG["llms"], ["yes", "no", "cant_tell"]
-    single = pd.DataFrame({who: choices * 2 for who in [*RATERS, *llms]})
+    single = pd.DataFrame(dict.fromkeys([*RATERS, *llms], choices * 2))
     single["dataset"] = ["dreaddit"] * 3 + ["toxicchat"] * 3
     queue = pd.DataFrame(
         [
@@ -126,3 +126,25 @@ def test_check_finds_changed_missing_and_new_files(tmp_path):
     (new / "extra.csv").write_text("x\n")
     (old / "gone.csv").write_text("x\n")
     assert differences(new, old) == ["changed.csv", "extra.csv", "figure.png", "gone.csv"]
+
+
+def test_misses_are_the_complement_of_sensitivity_with_ordered_ends():
+    row = {"model": "m", "quantity": "sensitivity", "value": 0.9, "low": 0.8, "high": 0.97}
+    printed = as_printed(pd.DataFrame([row, row | {"quantity": "queue_per_1000"}, row | {"quantity": "auroc"}]))
+    assert printed["quantity"].tolist() == ["missed_per_100", "queue_per_1000"]
+    assert printed[["value", "low", "high"]].iloc[0].tolist() == pytest.approx([10, 3, 20])
+    assert printed[["value", "low", "high"]].iloc[1].tolist() == [0.9, 0.8, 0.97]
+
+
+def test_figure_2_tells_the_three_cases_apart():
+    rows = [
+        ("clean", "whole_90", 0.9),
+        ("head_25", "whole_90", 0.5),
+        ("head_25", "same_90", 0.8),
+        ("clean", "whole_95", 0),
+    ]
+    answers = pd.DataFrame(rows, columns=["text", "threshold", "value"]).assign(
+        dataset="dreaddit", model="qwen", prompt="P1", quantity="sensitivity", low=0.0, high=1.0, **{"class": "risk"}
+    )
+    points = queue_points(answers, CONFIG).set_index("case")["value"]
+    assert points.to_dict() == pytest.approx({"whole": 10, "cut": 50, "needed": 20})

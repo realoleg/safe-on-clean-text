@@ -2,6 +2,7 @@ import math
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
 from conftest import REPO
 
@@ -9,7 +10,7 @@ from safe_on_clean_text.config import load_config
 from safe_on_clean_text.models.llm.cache import cache_key
 from safe_on_clean_text.models.llm.clients import APIModel, LocalModel, Moderator
 from safe_on_clean_text.models.llm.confidence import S_TOK, generation_settings, moderator_probabilities
-from safe_on_clean_text.models.llm.export import readings
+from safe_on_clean_text.models.llm.export import prediction_frame, readings
 from safe_on_clean_text.models.llm.prompts import build_messages, plan_prompts
 from safe_on_clean_text.models.llm.run import plan_entries
 
@@ -58,17 +59,29 @@ def test_only_the_prompt_with_cant_tell_has_its_tokens_in_the_key():
     assert generation_settings(DREADDIT, settings, "P1unsure")["unsure"] == DREADDIT["unsure_tokens"]
 
 
-def test_api_answer_keeps_cant_tell_next_to_the_score(monkeypatch):
+def gpt_that_answers(monkeypatch, tokens: dict[str, float]) -> APIModel:
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     client = APIModel(DREADDIT["model_settings"]["gpt"], DREADDIT)
-    top = [SimpleNamespace(token=t, logprob=math.log(p)) for t, p in [("Can't", 0.6), ("Yes", 0.3), ("No", 0.1)]]
+    top = [SimpleNamespace(token=token, logprob=math.log(p)) for token, p in tokens.items()]
     response = SimpleNamespace(
         choices=[SimpleNamespace(logprobs=SimpleNamespace(content=[SimpleNamespace(top_logprobs=top)]))],
         usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
         model="m",
         system_fingerprint="f",
     )
-    monkeypatch.setattr(client, "_create", lambda messages, **_: response)
+    monkeypatch.setattr(client, "_create", lambda _messages, **_: response)
+    return client
+
+
+def test_missing_yes_and_no_tokens_count_with_the_smallest_returned_probability(monkeypatch):
+    row = gpt_that_answers(monkeypatch, {"Yes": 0.9, " yes": 0.05, "Maybe": 0.01}).s_tok([], [])
+    assert (row["n_missing_yes"], row["n_missing_no"]) == (2, 4)
+    assert (row["p_yes"], row["p_no"]) == pytest.approx((0.95 + 2 * 0.01, 4 * 0.01))
+    assert row["mass"] == pytest.approx(0.95)  # only what was observed
+
+
+def test_api_answer_keeps_cant_tell_next_to_the_score(monkeypatch):
+    client = gpt_that_answers(monkeypatch, {"Can't": 0.6, "Yes": 0.3, "No": 0.1})
     row = client.s_tok([], DREADDIT["unsure_tokens"])
     assert row["p_unsure"] == pytest.approx(0.6) and row["mass"] == pytest.approx(0.4) and row["in_form"]
     without = client.s_tok([], [])
@@ -80,12 +93,12 @@ def test_local_answer_keeps_cant_tell_next_to_the_score(monkeypatch):
     vocabulary = {"Yes": 0, "No": 1, "Can": 2, "The": 3}
     model = LocalModel(DREADDIT["model_settings"]["qwen"], DREADDIT)
     model.tokenizer = SimpleNamespace(
-        encode=lambda text, add_special_tokens: [vocabulary[text]] if text in vocabulary else [7, 8],
+        encode=lambda text, **_: [vocabulary[text]] if text in vocabulary else [7, 8],
         decode=lambda ids: list(vocabulary)[ids[0]],
     )
     model.label_ids = {"yes": [0], "no": [1]}
     monkeypatch.setattr(model, "prompt_ids", lambda _messages: [0])
-    monkeypatch.setattr(model, "_next_token_probabilities", lambda ids: np.array([0.2, 0.1, 0.65, 0.05]))
+    monkeypatch.setattr(model, "_next_token_probabilities", lambda _ids: np.array([0.2, 0.1, 0.65, 0.05]))
     row = model.s_tok([], DREADDIT["unsure_tokens"])
     assert row["p_unsure"] == pytest.approx(0.65) and row["p_stress"] == pytest.approx(2 / 3) and row["in_form"]
     assert "p_unsure" not in model.s_tok([], [])
@@ -155,3 +168,14 @@ def test_api_run_stops_when_another_model_answers_or_it_reasons(monkeypatch, mod
     details = SimpleNamespace(reasoning_tokens=reasoning_tokens)
     with pytest.raises(RuntimeError, match="expected deepseek-v4-pro with none"):
         client._check_answer(SimpleNamespace(model=model, usage=SimpleNamespace(completion_tokens_details=details)))
+
+
+def test_predictions_take_the_label_of_their_id_and_keep_both_tails():
+    examples = [(3, "pool", "clean", "a b"), (5, "pool", "clean", "c"), (7, "pool", "clean", "d e f")]
+    rows = [{"p_yes": 1e-30, "p_no": 1.0}, {"p_yes": 0.2, "p_no": 0.6}, {"p_yes": 0.5, "p_no": 0.0}]
+    frame = prediction_frame(rows, examples, pd.Series({7: 1, 3: 0, 5: 1}))
+    assert frame["label"].tolist() == [0, 1, 1] and frame["n_words"].tolist() == [2, 1, 3]
+    assert frame["prob_stress"].tolist() == pytest.approx([1e-30, 0.25, 1.0])
+    assert (frame["logit_stress"] - frame["logit_not_stress"]).tolist() == pytest.approx(
+        [math.log(1e-30), math.log(1 / 3), math.inf]
+    )

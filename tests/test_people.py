@@ -13,6 +13,7 @@ from safe_on_clean_text.evaluation.people import (
     decide_people,
     fleiss_kappa,
     load_labels,
+    people_tables,
     wilson_interval,
 )
 
@@ -84,8 +85,8 @@ def test_fleiss_kappa_on_a_published_example():
 
 
 def test_thresholds_never_see_the_same_post():
-    # 20 of 80 risk texts belong to the post of the excerpt. Their scores must not change its answer: the threshold is 0.87
-    # without them and 0.82 with low scores of the same post.
+    # 20 of 80 risk texts belong to the post of the excerpt. Their scores must not change its answer: the threshold is
+    # 0.87 without them and 0.82 with low scores of the same post.
     n = 80
     label = np.array([1] * n + [0] * n)
     pool = pd.DataFrame({"id": range(2 * n), "group": np.maximum(np.arange(2 * n), 20), "label": label})
@@ -99,3 +100,41 @@ def test_thresholds_never_see_the_same_post():
         answers.append(answers_without_own_post({"clean": clean, "head_25": cut}, pool, excerpt, 0.1))
     pd.testing.assert_frame_equal(*answers)
     assert answers[0].loc[0, "cant_tell"] == 1
+
+
+def test_people_against_a_model_on_a_small_example(tmp_path: Path):
+    pool = pd.DataFrame({"id": range(40), "group": range(40), "label": [1] * 20 + [0] * 20, "split": "pool"})
+    pool.to_csv(tmp_path / "toy_pool.csv", index=False)
+    # Whole texts are easy. Of the four fragments of risk texts the first seed calls three safe, the second all four.
+    whole = np.r_[np.arange(1.0, 21.0), -np.arange(1.0, 21.0)]
+    for seed, fragments in [("a", [-50, -50, -50, 50]), ("b", [-50, -50, -50, -50])]:
+        cut = np.r_[fragments, whole[4:]]
+        parts = [
+            pool.assign(condition=condition, logit_stress=margin, logit_not_stress=0.0)
+            for condition, margin in [("clean", whole), ("head_25", cut)]
+        ]
+        folder = tmp_path / "runs/toy/model" / f"seed_{seed}"
+        folder.mkdir(parents=True)
+        pd.concat(parts).to_csv(folder / "predictions.csv.gz", index=False)
+    rows = [("no", "no", "cant_tell"), ("no", "yes", "cant_tell"), ("cant_tell", "yes", "cant_tell"), ("yes",) * 3]
+    rows += [("yes", "no", "yes"), ("no", "no", "yes")]
+    labels = pd.DataFrame(rows, columns=RATERS).assign(
+        item=list("ABCDEF"),
+        id=[0, 1, 2, 3, 10, 30],
+        label=[1, 1, 1, 1, 1, 0],
+        condition=["head_25"] * 4 + ["clean"] * 2,
+    )
+    labels.to_csv(tmp_path / "labels.csv", index=False)
+    config = {"data": {"name": "toy"}, "paths": {"manifests_dir": tmp_path, "runs_dir": tmp_path / "runs"}, "seed": 0}
+    out = people_tables(config, tmp_path / "labels.csv", {"model": "model"}, 0.1, 200)
+
+    gaps = out["gaps"].set_index("against")
+    # "Only safe" is 3.5 of 4 on average over the seeds; "no" is 2, 1 and 0 of 4.
+    assert gaps["value"].to_dict() == pytest.approx(
+        {"people": 0.625, "rater_a": 0.375, "rater_b": 0.625, "rater_c": 0.875}
+    )
+    assert ((gaps["low"] <= gaps["value"]) & (gaps["value"] <= gaps["high"])).all() and (gaps["n"] == 4).all()
+    quiet = out["quiet"].set_index("group")[["count", "n"]]
+    assert quiet.loc["nobody_no"].tolist() == [1.5, 2] and quiet.loc["most_cant_tell"].tolist() == [1, 1]
+    answers = out["answers"].set_index(["who", "text", "class", "answer"])["count"]
+    assert answers["model", "fragments", "risk", "no"] == 3.5 and answers["people", "fragments", "risk", "no"] == 1
