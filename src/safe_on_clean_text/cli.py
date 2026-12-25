@@ -92,6 +92,7 @@ def paper(args: argparse.Namespace) -> None:
     from safe_on_clean_text.paper.build import build
 
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s")
+    logging.getLogger("fontTools").setLevel(logging.WARNING)  # a line per table of every embedded font
     build(args.config, args.check, args.n_replicates)
 
 
