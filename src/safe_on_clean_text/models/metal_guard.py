@@ -52,7 +52,3 @@ def run_guarded(command: list[str]) -> int:
         raise subprocess.CalledProcessError(process.returncode, command)
     print(f"[{timestamp()}] DONE {' '.join(command)}", flush=True)
     return 0
-
-
-def swap_usage() -> str:
-    return subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout.strip()

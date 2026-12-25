@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import shutil
 import sys
-import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -27,7 +26,7 @@ from transformers import (
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.data.splits import load_splits
 from safe_on_clean_text.degradations import iter_prediction_inputs, load_condition_texts
-from safe_on_clean_text.models.metal_guard import run_folder_complete, run_guarded, swap_usage
+from safe_on_clean_text.models.metal_guard import run_folder_complete, run_guarded
 from safe_on_clean_text.models.predictions import (
     prediction_rows,
     check_probabilities,
@@ -37,23 +36,8 @@ from safe_on_clean_text.models.predictions import (
 )
 from safe_on_clean_text.provenance import commit_hash, library_versions, timestamp, save_json
 
-# A run is flagged as degenerate below this validation macro-F1 (flagged, never rerun or excluded).
-DEGENERATE_VALIDATION_MACRO_F1 = 0.5
 # save_pretrained writes LayerNorm tensors under these legacy names.
 LEGACY_LAYER_NORM_NAMES = {".LayerNorm.gamma": ".LayerNorm.weight", ".LayerNorm.beta": ".LayerNorm.bias"}
-
-
-def label_mappings() -> tuple[dict[str, int], dict[int, str]]:
-    """
-    Label 1 is the risk class in every dataset.
-    """
-
-    label2id = {
-        "not_stress": 0,
-        "stress": 1,
-    }
-    id2label = {idx: label for label, idx in label2id.items()}
-    return label2id, id2label
 
 
 def tokenize_dataframe(
@@ -81,30 +65,6 @@ def tokenize_dataframe(
     return dataset.map(tokenize_batch, batched=True, desc=desc)
 
 
-def build_tokenized_splits(
-    split_to_df: dict[str, pd.DataFrame],
-    model_name: str,
-    revision: str,
-    max_length: int,
-) -> tuple[Any, dict[str, Dataset]]:
-    """
-    Builds a tokenizer and tokenize each split into a Hugging Face dataset.
-    """
-
-    tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision, use_fast=True)
-    tokenized_splits = {
-        split_name: tokenize_dataframe(
-            df=df,
-            tokenizer=tokenizer,
-            max_length=max_length,
-            desc=f"Tokenizing {split_name}",
-        )
-        for split_name, df in split_to_df.items()
-    }
-
-    return tokenizer, tokenized_splits
-
-
 def compute_trainer_metrics(eval_pred: EvalPrediction) -> dict[str, float]:
     """
     Metric function used by Hugging Face trainer.
@@ -115,56 +75,57 @@ def compute_trainer_metrics(eval_pred: EvalPrediction) -> dict[str, float]:
     return classification_metrics(labels, pred_labels)
 
 
+def batch_settings(encoder_config: dict, model_key: str) -> tuple[int, int]:
+    """
+    (batch size, gradient accumulation steps) of a model: the per-model override, else the shared values.
+    The effective batch must stay the shared one.
+    """
+
+    override = encoder_config.get("batch_overrides", {}).get(model_key, {})
+    batch_size = int(override.get("batch_size", encoder_config["batch_size"]))
+    accumulation_steps = int(override.get("gradient_accumulation_steps", encoder_config["gradient_accumulation_steps"]))
+    shared = int(encoder_config["batch_size"]) * int(encoder_config["gradient_accumulation_steps"])
+    assert batch_size * accumulation_steps == shared, (batch_size, accumulation_steps, shared)
+    return batch_size, accumulation_steps
+
+
 def build_trainer(
-    model_name: str,
-    revision: str,
-    tokenizer: PreTrainedTokenizerBase,
-    output_dir: str | Path,
-    train_dataset: Dataset,
-    eval_dataset: Dataset,
-    batch_size: int,
-    gradient_accumulation_steps: int,
-    learning_rate: float,
-    num_train_epochs: int,
-    weight_decay: float,
-    warmup_ratio: float,
-    torch_empty_cache_steps: int,
-    pad_to_multiple_of: int,
+    encoder_config: dict,
+    model_key: str,
     seed: int,
-    callbacks: list[TrainerCallback] | None = None,
+    tokenizer: PreTrainedTokenizerBase,
+    datasets: dict[str, Dataset],
+    output_dir: Path,
+    callbacks: list[TrainerCallback],
 ) -> Trainer:
     """
-    Create the model, tokenizer-related collation, training arguments, and trainer.
+    The model of the config and a trainer on datasets["train"], evaluated on datasets["validation"] after every epoch.
     """
 
-    label2id, id2label = label_mappings()
-
+    source = encoder_config["models"][model_key]
+    batch_size, accumulation_steps = batch_settings(encoder_config, model_key)
     model = AutoModelForSequenceClassification.from_pretrained(
-        model_name,
-        revision=revision,
+        source["name"],
+        revision=source["revision"],
         num_labels=2,
-        label2id=label2id,
-        id2label=id2label,
+        label2id={"not_stress": 0, "stress": 1},
+        id2label={0: "not_stress", 1: "stress"},
     )
-
-    # Used for training, evaluation and every trainer.predict call (bounded set of batch shapes on MPS).
-    data_collator = DataCollatorWithPadding(tokenizer=tokenizer, pad_to_multiple_of=pad_to_multiple_of)
-
     training_args = TrainingArguments(
         output_dir=str(output_dir),
         eval_strategy="epoch",
         save_strategy="epoch",
         logging_strategy="epoch",
-        learning_rate=learning_rate,
+        learning_rate=encoder_config["learning_rate"],
         per_device_train_batch_size=batch_size,
         per_device_eval_batch_size=batch_size,
-        gradient_accumulation_steps=gradient_accumulation_steps,
-        num_train_epochs=num_train_epochs,
-        weight_decay=weight_decay,
+        gradient_accumulation_steps=accumulation_steps,
+        num_train_epochs=encoder_config["num_train_epochs"],
+        weight_decay=encoder_config["weight_decay"],
         # transformers 5: a float < 1 is a fraction of total steps (warmup_ratio is deprecated).
-        warmup_steps=warmup_ratio,
+        warmup_steps=encoder_config["warmup_ratio"],
         # Releases the MPS allocator cache (safeguard; the per-shape graph caches are bounded by pad_to_multiple_of).
-        torch_empty_cache_steps=torch_empty_cache_steps,
+        torch_empty_cache_steps=encoder_config["torch_empty_cache_steps"],
         load_best_model_at_end=True,
         metric_for_best_model="macro_f1",
         greater_is_better=True,
@@ -172,19 +133,19 @@ def build_trainer(
         report_to="none",
         seed=seed,
     )
-
-    trainer = Trainer(
+    return Trainer(
         model=model,
         args=training_args,
-        train_dataset=train_dataset,
-        eval_dataset=eval_dataset,
+        train_dataset=datasets["train"],
+        eval_dataset=datasets["validation"],
         processing_class=tokenizer,
-        data_collator=data_collator,
+        # Used for training, evaluation and every trainer.predict call (bounded set of batch shapes on MPS).
+        data_collator=DataCollatorWithPadding(
+            tokenizer=tokenizer, pad_to_multiple_of=encoder_config["pad_to_multiple_of"]
+        ),
         compute_metrics=compute_trainer_metrics,
         callbacks=callbacks,
     )
-
-    return trainer
 
 
 class EpochTimer(TrainerCallback):
@@ -196,10 +157,10 @@ class EpochTimer(TrainerCallback):
         self.epoch_seconds: list[float] = []
         self._start = 0.0
 
-    def on_epoch_begin(self, args, state, control, **kwargs):
+    def on_epoch_begin(self, *_, **__):
         self._start = time.perf_counter()
 
-    def on_epoch_end(self, args, state, control, **kwargs):
+    def on_epoch_end(self, *_, **__):
         self.epoch_seconds.append(round(time.perf_counter() - self._start, 1))
 
 
@@ -317,40 +278,6 @@ def reload_best_checkpoint(trainer: Trainer) -> dict[str, Any]:
     return check
 
 
-class PeakMemory:
-    """
-    Peak MPS driver memory (GB), polled in a background thread between start() and stop(); None without MPS.
-    """
-
-    def __init__(self, interval_seconds: float = 0.5) -> None:
-        self.interval_seconds = interval_seconds
-        self.peak_bytes = 0
-        self._enabled = torch.backends.mps.is_available()
-        self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._poll, daemon=True)
-
-    def _sample(self) -> None:
-        self.peak_bytes = max(self.peak_bytes, torch.mps.driver_allocated_memory())
-
-    def _poll(self) -> None:
-        while not self._stop.wait(self.interval_seconds):
-            self._sample()
-
-    def start(self) -> None:
-        if self._enabled:
-            self._thread.start()
-
-    def stop(self) -> None:
-        if self._enabled:
-            self._stop.set()
-            self._thread.join()
-            self._sample()
-
-    @property
-    def peak_gb(self) -> float | None:
-        return round(self.peak_bytes / 1024**3, 2) if self._enabled else None
-
-
 def clear_device_cache() -> None:
     """
     Release cached MPS memory that no tensor uses (no effect on results).
@@ -358,20 +285,6 @@ def clear_device_cache() -> None:
 
     if torch.backends.mps.is_available():
         torch.mps.empty_cache()
-
-
-def batch_settings(encoder_config: dict, model_key: str) -> tuple[int, int]:
-    """
-    (batch size, gradient accumulation steps) of a model: the per-model override, else the shared values.
-    The effective batch must stay the shared one.
-    """
-
-    override = encoder_config.get("batch_overrides", {}).get(model_key, {})
-    batch_size = int(override.get("batch_size", encoder_config["batch_size"]))
-    accumulation_steps = int(override.get("gradient_accumulation_steps", encoder_config["gradient_accumulation_steps"]))
-    shared = int(encoder_config["batch_size"]) * int(encoder_config["gradient_accumulation_steps"])
-    assert batch_size * accumulation_steps == shared, (batch_size, accumulation_steps, shared)
-    return batch_size, accumulation_steps
 
 
 def train_run(config: dict, model_key: str, seed: int) -> None:
@@ -390,7 +303,7 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
 
     model_name = encoder_config["models"][model_key]["name"]
     revision = encoder_config["models"][model_key]["revision"]
-    max_length = int(encoder_config["max_length"])
+    max_length = encoder_config["max_length"]
     batch_size, accumulation_steps = batch_settings(encoder_config, model_key)
 
     run_dir = Path(config["paths"]["runs_dir"]) / dataset / model_key / f"seed_{seed}"
@@ -403,36 +316,18 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
     if checkpoint_dir.exists():
         print("Removing leftover checkpoints: ", checkpoint_dir)
         shutil.rmtree(checkpoint_dir)
-    peak_memory = PeakMemory()
-    peak_memory.start()
 
     split_to_df = load_splits(config)
     condition_texts = load_condition_texts(data_dir / "conditions.csv")
-    tokenizer, tokenized_splits = build_tokenized_splits(
-        split_to_df={name: split_to_df[name][["text", "label"]] for name in ["train", "validation"]},
-        model_name=model_name,
-        revision=revision,
-        max_length=max_length,
-    )
+    tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision, use_fast=True)
+    tokenized_splits = {
+        name: tokenize_dataframe(split_to_df[name][["text", "label"]], tokenizer, max_length, f"Tokenizing {name}")
+        for name in ["train", "validation"]
+    }
 
     epoch_timer = EpochTimer()
     trainer = build_trainer(
-        model_name=model_name,
-        revision=revision,
-        tokenizer=tokenizer,
-        output_dir=checkpoint_dir,
-        train_dataset=tokenized_splits["train"],
-        eval_dataset=tokenized_splits["validation"],
-        batch_size=batch_size,
-        gradient_accumulation_steps=accumulation_steps,
-        learning_rate=float(encoder_config["learning_rate"]),
-        num_train_epochs=int(encoder_config["num_train_epochs"]),
-        weight_decay=float(encoder_config["weight_decay"]),
-        warmup_ratio=float(encoder_config["warmup_ratio"]),
-        torch_empty_cache_steps=int(encoder_config["torch_empty_cache_steps"]),
-        pad_to_multiple_of=int(encoder_config["pad_to_multiple_of"]),
-        seed=seed,
-        callbacks=[epoch_timer],
+        encoder_config, model_key, seed, tokenizer, tokenized_splits, checkpoint_dir, callbacks=[epoch_timer]
     )
     assert trainer.args.device.type == device, (trainer.args.device, device)
 
@@ -474,7 +369,6 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
 
     # The run keeps only predictions: the checkpoint is not stored.
     shutil.rmtree(checkpoint_dir)
-    peak_memory.stop()
 
     final_validation_f1 = clean_metrics["validation"]["macro_f1"]
 
@@ -489,12 +383,6 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
             "device": str(trainer.args.device),
             "batch_size": batch_size,
             "gradient_accumulation_steps": accumulation_steps,
-            "effective_batch_size": batch_size * accumulation_steps,
-            "batch_mode": f"{batch_size}x{accumulation_steps}",
-            # Batch 8 x 2 (or 4 x 4) replaces 16 x 1 after Metal out-of-memory errors (encoders.batch_overrides).
-            "oom_fallback": accumulation_steps > 1,
-            "pad_to_multiple_of": int(encoder_config["pad_to_multiple_of"]),
-            "torch_empty_cache_steps": int(encoder_config["torch_empty_cache_steps"]),
             "conditions": conditions,
             "n_rows": {name: len(df) for name, df in split_to_df.items()},
             "clean_metrics": clean_metrics,
@@ -506,10 +394,6 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
                 "final_model": final_validation_f1,
                 "equal": final_validation_f1 == best_metric,
             },
-            "degenerate": final_validation_f1 < DEGENERATE_VALIDATION_MACRO_F1,
-            "degenerate_threshold_validation_macro_f1": DEGENERATE_VALIDATION_MACRO_F1,
-            # MPS driver memory polled every 0.5 s over training and predictions.
-            "peak_mps_driver_gb": peak_memory.peak_gb,
             "train_steps": trainer.state.global_step,
             "train_seconds_per_step": round(train_seconds / trainer.state.global_step, 3),
             "train_seconds": train_seconds,
@@ -530,10 +414,7 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
     print("Saved run folder to: ", run_dir.resolve())
     print(f"Best epoch: {best_epoch}, epoch seconds: {epoch_timer.epoch_seconds}, train seconds: {train_seconds}")
     print(f"Best-checkpoint check: {best_checkpoint_check}")
-    print(
-        f"Validation macro-F1 final / logged best: {final_validation_f1} / {best_metric}; "
-        f"peak MPS driver memory: {peak_memory.peak_gb} GB"
-    )
+    print(f"Validation macro-F1 final / logged best: {final_validation_f1} / {best_metric}")
     print(pd.DataFrame(clean_metrics).T.round(4).to_string())
 
 
@@ -562,7 +443,6 @@ def train_guarded(config_path: str, run_dir: Path, model: str, seed: int) -> Non
     if run_folder_complete(run_dir):
         print(f"[{timestamp()}] SKIP {run_dir}: run folder complete", flush=True)
         return
-    print(f"[{timestamp()}] swap before: {swap_usage()}", flush=True)
     started = time.time()
     command = [
         sys.executable,
@@ -578,7 +458,6 @@ def train_guarded(config_path: str, run_dir: Path, model: str, seed: int) -> Non
         str(seed),
     ]
     n_errors = run_guarded(command)
-    print(f"[{timestamp()}] swap after: {swap_usage()}", flush=True)
     if n_errors:
         meta_path = run_dir / "run_meta.json"
         if meta_path.exists() and meta_path.stat().st_mtime >= started:
