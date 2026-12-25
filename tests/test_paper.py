@@ -1,11 +1,10 @@
-import numpy as np
 import pandas as pd
 import pytest
 from conftest import REPO
 
 from safe_on_clean_text.config import load_config
 from safe_on_clean_text.paper.build import differences
-from safe_on_clean_text.paper.figures import plot_words_kept, plot_wrong_way, spread_row
+from safe_on_clean_text.paper.figures import plot_words_kept
 
 PAPER = REPO / "results/paper"
 CONFIG = load_config(str(REPO / "configs/paper.yaml"))
@@ -48,16 +47,6 @@ def test_table_1_equals_the_stored_answers_table(dataset):
 
 
 def test_figures_are_the_same_files_when_drawn_again(tmp_path):
-    places = {"whole": (400, 0.9), "cut": (150, 0.5), "needed": (600, 0.9)}
-    arrows = pd.DataFrame(
-        [
-            (d, m, point, *place)
-            for d in ("dreaddit", "toxicchat")
-            for m in CONFIG["llms"]
-            for point, place in places.items()
-        ],
-        columns=["dataset", "model", "point", "queue", "sensitivity"],
-    )
     lines = pd.DataFrame(
         [
             (m, kept, q, 0.5, 0.4, 0.6)
@@ -70,9 +59,8 @@ def test_figures_are_the_same_files_when_drawn_again(tmp_path):
     )
     families = {"LLMs": CONFIG["llms"], "again": CONFIG["llms"]}
     for folder in ("first", "second"):
-        plot_wrong_way(arrows, NAMES, tmp_path / folder / "arrows")
         plot_words_kept(lines, families, NAMES, tmp_path / folder / "lines")
-    assert len(list((tmp_path / "first").iterdir())) == 4
+    assert len(list((tmp_path / "first").iterdir())) == 2
     assert differences(tmp_path / "first", tmp_path / "second") == []
 
 
@@ -89,10 +77,3 @@ def test_check_finds_changed_missing_and_new_files(tmp_path):
     (new / "extra.csv").write_text("x\n")
     (old / "gone.csv").write_text("x\n")
     assert differences(new, old) == ["changed.csv", "extra.csv", "figure.png", "gone.csv"]
-
-
-def test_markers_in_a_row_keep_their_order_and_stand_apart():
-    x = np.array([603.0, 568.0, 556.0, 604.0])
-    row = spread_row(x, gap=44)
-    assert np.argsort(row).tolist() == np.argsort(x).tolist()
-    assert np.diff(np.sort(row)) == pytest.approx([44, 44, 44]) and row.mean() == pytest.approx(x.mean())

@@ -1,5 +1,4 @@
 item,type,output (under results/paper),source
-Figure 1: the queue moves the wrong way,main figure,figures/figure1_wrong_way,results/runs/*/*/seed_*/predictions.csv.gz
 Table 1: whole against cut texts,main table,tables/table1_main.csv,results/runs/*/*/seed_*/predictions.csv.gz
 Table 2: remedies on cut Dreaddit posts,main table,tables/table2_remedies.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
 "Words kept, all models, Dreaddit",appendix figure,figures/appendix_words_kept,results/runs/dreaddit/*/seed_*/predictions.csv.gz

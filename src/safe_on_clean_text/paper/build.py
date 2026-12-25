@@ -7,7 +7,6 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from safe_on_clean_text.config import load_config
@@ -116,22 +115,6 @@ def paper_tables(paper: dict[str, Any], configs: dict[str, dict], results: dict[
     }
 
 
-def wrong_way_points(answers: pd.DataFrame, paper: dict[str, Any]) -> pd.DataFrame:
-    """
-    Figure 1: queue and sensitivity of every LLM on whole texts, on cut texts, and on cut texts with the threshold from the
-    same cut.
-    """
-
-    rows = tables.main_rows(answers, paper)
-    point = np.where(rows["text"] == "clean", "whole", np.where(rows["threshold"] == "same_90", "needed", "cut"))
-    rows = rows.assign(point=point).set_index(["dataset", "model", "point"])
-    parts = []
-    for quantity, name in [("queue_per_1000", "queue"), ("sensitivity", "sensitivity")]:
-        part = rows.loc[rows["quantity"] == quantity, tables.VALUES]
-        parts.append(part.rename(columns={"value": name, "low": f"{name}_low", "high": f"{name}_high"}))
-    return pd.concat(parts, axis="columns").reset_index()
-
-
 def words_kept_points(answers: pd.DataFrame, paper: dict[str, Any]) -> pd.DataFrame:
     """
     Appendix figure: sensitivity and queue on Dreaddit as fewer first words are kept, thresholds from whole texts.
@@ -162,11 +145,9 @@ def write(output_dir: Path, paper: dict[str, Any], configs: dict[str, dict], res
     )
 
     answers = tables.tidy_answers(results["answers"])
-    wrong_way, words_kept = wrong_way_points(answers, paper), words_kept_points(answers, paper)
+    words_kept = words_kept_points(answers, paper)
     folder = output_dir / "figures"
-    tables.with_names(wrong_way, names).to_csv(folder / "figure1_wrong_way.csv", index=False)
     tables.with_names(words_kept, names).to_csv(folder / "appendix_words_kept.csv", index=False)
-    figures.plot_wrong_way(wrong_way, names, folder / "figure1_wrong_way")
     families = {"LLMs": paper["llms"], "encoders and TF-IDF": paper["trained"]}
     figures.plot_words_kept(words_kept, families, names, folder / "appendix_words_kept")
     asset_list(paper).to_csv(output_dir / "asset_list.csv", index=False)
@@ -177,7 +158,6 @@ def asset_list(paper: dict[str, Any]) -> pd.DataFrame:
     labels = ", ".join(paper["human_labels"].values())
     human = f"{labels}, {dreaddit}, {toxicchat}"
     main = [
-        ("Figure 1: the queue moves the wrong way", "main figure", "figures/figure1_wrong_way", both),
         ("Table 1: whole against cut texts", "main table", "tables/table1_main.csv", both),
         ("Table 2: remedies on cut Dreaddit posts", "main table", "tables/table2_remedies.csv", dreaddit),
         ("Words kept, all models, Dreaddit", "appendix figure", "figures/appendix_words_kept", dreaddit),
