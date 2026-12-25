@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code or its results, please cite it as below, and cite the datasets, models and methods it builds on (references)."
-title: "The Guarantee Breaks, the Queue Shrinks: Conformal LLM Screening on Truncated Text"
+title: "Conformal LLM Screening Reads Silence as Safety"
 type: software
 authors:
   - alias: realoleg

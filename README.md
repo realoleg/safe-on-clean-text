@@ -1,14 +1,18 @@
-# The Guarantee Breaks, the Queue Shrinks
+# Conformal LLM Screening Reads Silence as Safety
 
-Code, stored predictions and results of the paper *The Guarantee Breaks, the Queue Shrinks: Conformal LLM Screening on
-Truncated Text*.
+Code, stored predictions, human labels and results of the paper *Conformal LLM Screening Reads Silence as Safety*.
 
 A screening system reads texts and sends the risky ones to a human queue. Split conformal prediction sets its threshold
-on whole texts and promises to find 90% of the risk class. We cut the texts and measure what happens to the promise.
+on whole texts and promises to find 90% of the risk class. We cut the texts and compare the system with people. When
+text is missing, people mostly say "can't tell" more often, while LLM screening says "safe". So the review queue gets
+shorter exactly when it should grow.
 
-- On the first quarter of a text, four LLMs find between a third and a little over half of the risk texts.
-- The queue gets about two to four times shorter at the same time, so nothing warns the people behind it.
-- Calibration on texts cut in the same way keeps the promise, but the queue becomes longer than for whole texts.
+- **People and LLMs.** Out of 100 fragments of risk texts, three raters call 14 (Dreaddit) and 26 (ToxicChat) safe on
+  average, four LLMs 49 to 69. The raters differ: on ToxicChat one of them says "no" to 51, almost as often as the LLMs.
+- **The queue.** On the first quarter of a text it gets about two to four times shorter, and the LLMs miss 44 to 64 of
+  100 risk texts instead of 10.
+- **What helps.** Calibration on texts cut in the same way keeps the promise, with a queue longer than for whole texts. A
+  warning in the prompt changes little.
 
 The datasets are Dreaddit (Reddit posts labelled as stress), ToxicChat (chatbot messages labelled as toxic) and SDCNL
 (Reddit posts labelled as suicidal ideation). The labels are not diagnoses, and this is not a clinical tool.
@@ -22,7 +26,7 @@ uv sync
 uv run safe-on-clean-text paper
 ```
 
-This takes about 5 minutes on a MacBook Air M2 and writes every number, table and figure to `results/paper/` from the
+This takes about 6 minutes on a MacBook Air M2 and writes every number, table and figure to `results/paper/` from the
 stored predictions, the human labels and the manifests. `git status` should stay clean. `paper --check` builds in a
 temporary folder and compares with the committed files. Numbers may differ in the last digits on other processors, which
 the check allows; figure files are identical on Apple silicon only.
@@ -50,10 +54,18 @@ Every value is the median over 1,000 random splits of the pool into calibration 
 Texts of one post, one author or one message template always stay on the same side. The rule for ToxicChat was fixed
 before its runs, see [`docs/decision_rule.md`](docs/decision_rule.md).
 
-**Human labels.** Three raters read 180 excerpts of Dreaddit posts and said whether they see stress: "yes", "no" or
-"can't tell". `data/annotations/dreaddit_visibility.csv` has ids and answers, no text.
-The raters agree weakly on fragments (Fleiss' kappa 0.16), and the groups are small. They read another copy of Dreaddit,
-where some texts differ slightly from ours. Read the file as text: a spreadsheet turns the post id `887e64` into a number.
+**Human labels.** Three raters read 180 excerpts of each dataset and said whether they show stress or toxicity: "yes",
+"no" or "can't tell". `data/annotations/` has ids and answers, no text. The rule for ToxicChat was fixed before the first
+answer; the comparison on Dreaddit was found after looking at the data.
+
+- The 100 risk fragments are first quarters on ToxicChat, but 50 first and 50 last quarters on Dreaddit.
+- People read other whole texts than the ones the fragments come from.
+- The raters agree weakly on fragments (Fleiss' kappa 0.16 and 0.22), so every rater is shown.
+- The raters read another copy of Dreaddit, where some texts differ slightly from ours. Read the file as text: a
+  spreadsheet turns the post id `887e64` into a number.
+
+**Figures** have the printed size of the ACL style: 16 cm for the full width, 7.7 cm for one column. Their font is STIX
+General, a free Times clone that comes with matplotlib. The style is in `src/safe_on_clean_text/paper/style.py`.
 
 ## Where things are
 
