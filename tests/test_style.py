@@ -14,8 +14,8 @@ def test_a_missing_font_stops_the_build(monkeypatch):
 
 def test_figures_embed_only_the_times_clone_as_truetype(tmp_path):
     with style.figure_style():
-        fig, ax = plt.subplots(figsize=(style.COLUMN_WIDTH, 1))
-        ax.set_title("text 0.90 and $1 - \\alpha$")
+        fig, ax = plt.subplots(figsize=(style.COLUMN_WIDTH / style.CM_PER_INCH, 1))
+        ax.set_title("text 0.90 \u2192 1,000")
         style.save_figure(fig, tmp_path / "figure")
     pdf = (tmp_path / "figure.pdf").read_bytes()
     fonts = set(re.findall(rb"/BaseFont /[A-Z]{6}\+(\w+)", pdf))

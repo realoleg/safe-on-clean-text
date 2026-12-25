@@ -6,50 +6,42 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
-from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-# Printed sizes of acl.sty: A4 with 2.5 cm margins and 0.6 cm between the columns. Figures are drawn and saved at these
-# sizes and never scaled, so the font sizes below are the printed ones.
+# Printed sizes of acl.sty in cm: A4 with 2.5 cm margins and 0.6 cm between the columns. Figures are drawn and saved at
+# these sizes and never scaled, so the font sizes below are the printed ones.
 CM_PER_INCH = 2.54
-TEXT_WIDTH = 16.0 / CM_PER_INCH
-COLUMN_WIDTH = 7.7 / CM_PER_INCH
+TEXT_WIDTH = 16.0
+COLUMN_WIDTH = 7.7
 TEXT_SIZE = 9
 SMALL_SIZE = 8
 
 # A free Times clone with the letter widths of the Times in the paper. It comes with matplotlib.
 FONT = "STIXGeneral"
 
-INK = "#4A4A4A"
-GREY = "#7F7A7E"
-GRID = "#E9E6E8"
-# The three answers have the same colours in every figure, and nothing else has them.
-ANSWER_COLORS = {"yes": "#CF7188", "cant_tell": "#D8C3EA", "no": "#145786"}
+LILAC, CHAMPAGNE, FOAM, BLUE = "#8560AC", "#CFA354", "#69CBA3", "#145786"
+INK, GREY = "#4A4A4A", "#7F7A7E"
+ANSWER_COLORS = {"yes": "#CF7188", "cant_tell": "#D8C3EA", "no": BLUE}
 ANSWER_LABELS = {"yes": "risk", "cant_tell": "can\u2019t tell", "no": "no risk"}
-# An arrow or line that carries the message, and one beside it.
-STRONG, LIGHT = "#8560AC", "#B4AEB3"
+# The plate behind the name of a dataset. Nothing else has these colours.
+PLATE = {"facecolor": "#DFEFF6", "edgecolor": "#3A9EC8", "linewidth": 0.7}
 
-# Colour of the family, line style and marker of every model. Colour never tells two models apart.
-LLM, TRAINED = "#8560AC", "#3A9EC8"
-MODEL_STYLES = {
-    "qwen": (LLM, "-", "o"),
-    "gemma": (LLM, "--", "s"),
-    "gpt": (LLM, "-.", "^"),
-    "deepseek": (LLM, ":", "D"),
-    "tfidf_logreg": (TRAINED, "-", "o"),
-    "distilbert": (TRAINED, "--", "s"),
-    "roberta": (TRAINED, "-.", "^"),
-    "mentalroberta": (TRAINED, ":", "D"),
-}
+GRID = "#D3CFD2"
+MAJOR_GRID = {"color": GRID, "linewidth": 0.6, "linestyle": (0, (4, 2.5))}
+MINOR_GRID = {"color": GRID, "linewidth": 0.4, "linestyle": "-"}
 
 
-def model_line(model: str) -> dict:
+def model_line(family: int, place: int) -> dict:
     """
-    Settings of a line with markers for one model.
+    Settings of a line with markers. Models at the same place in their family share colour and marker shape. The first
+    family has solid lines and full markers, the second dashed lines and open markers.
     """
 
-    color, line, marker = MODEL_STYLES[model]
-    return {"color": color, "linestyle": line, "marker": marker, "markersize": 4, "markerfacecolor": "w"}
+    color, marker = [(LILAC, "o"), (CHAMPAGNE, "s"), (FOAM, "^"), (BLUE, "D")][place]
+    look = {"color": color, "marker": marker, "linewidth": 1.2}
+    if family == 0:
+        return look | {"markersize": 4.3, "markeredgecolor": "w", "markeredgewidth": 0.5}
+    return look | {"linestyle": (0, (4, 1.8)), "markersize": 3.5, "markerfacecolor": "w", "markeredgewidth": 1.0}
 
 
 def require_font() -> None:
@@ -71,37 +63,27 @@ def figure_style() -> Iterator[None]:
             "savefig.dpi": 300,
             "pdf.fonttype": 42,  # TrueType, embedded
             "font.family": FONT,
-            "mathtext.fontset": "stix",
-            "axes.unicode_minus": True,
             "font.size": TEXT_SIZE,
-            "axes.titlesize": TEXT_SIZE,
-            "axes.labelsize": TEXT_SIZE,
-            "xtick.labelsize": SMALL_SIZE,
-            "ytick.labelsize": SMALL_SIZE,
-            "legend.fontsize": SMALL_SIZE,
             "text.color": INK,
-            "axes.labelcolor": INK,
-            "axes.titlecolor": INK,
-            "xtick.labelcolor": INK,
-            "ytick.labelcolor": INK,
-            "xtick.color": GRID,
-            "ytick.color": GRID,
             "axes.edgecolor": GRID,
-            "axes.linewidth": 0.6,
+            "axes.linewidth": 0.8,
             "axes.spines.top": False,
             "axes.spines.right": False,
             "axes.axisbelow": True,
-            "grid.color": GRID,
-            "grid.linewidth": 0.6,
-            "legend.frameon": False,
+        }
+        | {
+            f"{axis}tick.{setting}": value
+            for axis in "xy"
+            for setting, value in {
+                "labelsize": SMALL_SIZE,
+                "labelcolor": INK,
+                "major.size": 0,
+                "minor.size": 0,
+                "major.pad": 5,
+            }.items()
         }
     ):
         yield
-
-
-def format_axes(ax: Axes) -> None:
-    ax.grid(axis="y")
-    ax.tick_params(length=0)
 
 
 def save_figure(fig: Figure, output_path: Path) -> None:
