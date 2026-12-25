@@ -6,7 +6,7 @@ import pytest
 from conftest import REPO
 
 from safe_on_clean_text.config import load_config
-from safe_on_clean_text.conformal.methods import predict_sets
+from safe_on_clean_text.conformal.sets import predict_sets
 from safe_on_clean_text.evaluation.answers import (
     answer_shares,
     answers_of,

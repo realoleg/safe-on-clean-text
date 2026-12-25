@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.scores import RISK_CLASS
+from safe_on_clean_text.conformal.sets import predict_sets
 from safe_on_clean_text.evaluation.aggregation import aggregate
 from safe_on_clean_text.evaluation.answers import KEYS, run_paths, summary_table
 from safe_on_clean_text.evaluation.prompts import queue_metrics

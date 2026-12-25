@@ -6,8 +6,8 @@ import pytest
 from conftest import lac_frame
 from scipy.stats import betabinom
 
-from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.scores import true_class_scores
+from safe_on_clean_text.conformal.sets import predict_sets
 from safe_on_clean_text.conformal.thresholds import conformal_threshold
 
 

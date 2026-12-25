@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.scores import RISK_CLASS
+from safe_on_clean_text.conformal.sets import predict_sets
 from safe_on_clean_text.evaluation.answers import CLASSES, FLOAT_ERROR, answers_of, run_paths
 from safe_on_clean_text.evaluation.resplits import load_pool, pool_frames
 

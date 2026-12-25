@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.scores import RISK_CLASS, true_class_scores
+from safe_on_clean_text.conformal.sets import predict_sets
 from safe_on_clean_text.conformal.thresholds import conformal_threshold
 from safe_on_clean_text.evaluation.aggregation import aggregate
 from safe_on_clean_text.evaluation.answers import (
@@ -144,9 +145,7 @@ def prompt_tables(config: dict, n_replicates: int | None = None) -> dict[str, pd
         (path,) = run_paths(config, f"{model}_{S_TOK}_{prompt}")
         return pd.read_csv(path)
 
-    tables: dict[str, list[pd.DataFrame]] = {}
-    for name in ("warning", "unsure_share", "unsure_remedy", "repeatability"):
-        tables[name] = []
+    tables: dict[str, list[pd.DataFrame]] = defaultdict(list)
     for model in plan["models"]:
         with_note = [
             resplit_metrics(stored(model, plan[role]), pool, replicates, conditions, alphas, risk_share)

@@ -12,8 +12,8 @@ from scipy.stats import rankdata
 from sklearn.metrics import roc_auc_score
 
 from safe_on_clean_text.config import all_conditions
-from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.scores import RISK_CLASS
+from safe_on_clean_text.conformal.sets import predict_sets
 from safe_on_clean_text.evaluation.aggregation import aggregate
 from safe_on_clean_text.evaluation.resplits import Replicates, available_conditions, load_resplits, pool_frames
 

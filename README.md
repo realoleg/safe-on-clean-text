@@ -53,6 +53,9 @@ Every value is the median over 1,000 random splits of the pool into calibration 
 Texts of one post, one author or one message template always stay on the same side. The rule for ToxicChat was fixed
 before its runs, see [`docs/decision_rule.md`](docs/decision_rule.md).
 
+The score of an LLM is P(Yes) against P(No) at the first answer token, each summed over four spellings. The APIs return
+only the 20 most likely tokens; a spelling that is not among them counts with the smallest returned probability.
+
 **Human labels.** Three raters read 180 excerpts of each dataset and said whether they show stress or toxicity: "yes",
 "no" or "can't tell". `data/annotations/` has ids and answers, no text. The rule for ToxicChat was fixed before the first
 answer; the comparison on Dreaddit was found after looking at the data.
@@ -105,15 +108,15 @@ Not needed for the paper outputs. Run `prepare` first. Encoders and local LLMs n
 | `uv run safe-on-clean-text llm run --model qwen` | 8 h (SDCNL: 2.5 h) |
 | `uv run safe-on-clean-text llm run --model gemma` | 10 h |
 | `uv run safe-on-clean-text llm run --model gpt` | 2 h, about $2 |
-| `uv run safe-on-clean-text llm run --model deepseek` | 1 h, about $1.50 |
+| `uv run safe-on-clean-text llm run --model deepseek` | 1 h, about $1.30 |
 | `uv run safe-on-clean-text llm repeat --model gpt` (or `deepseek`) | 1 min, second answers for 100 posts |
 | `uv run safe-on-clean-text llm export` | seconds, turns cached answers into predictions |
 
-All of them use Dreaddit by default and take `--config configs/sdcnl.yaml`; the `llm` commands also take
-`--config configs/toxicchat.yaml`, where the models are `qwen`, `gemma`, `gpt`, `deepseek`, `llamaguard` and
-`qwen3guard`. Complete encoder runs are skipped and cached
-LLM answers are not requested again, so nothing is trained or called for the runs stored here. `train baselines` and
-`llm export` write over the stored files. Encoder training on Apple GPUs is not bit-identical between runs.
+All of them use Dreaddit by default and, except `llm repeat`, take `--config configs/sdcnl.yaml` (its only LLM is
+`qwen`). `llm run` and `llm export` also take `--config configs/toxicchat.yaml`, which adds the models `llamaguard` and
+`qwen3guard`. Complete encoder runs are skipped and cached LLM answers are not requested again, so nothing is trained or
+called for the runs stored here. `train baselines` and `llm export` write over the stored files. Encoder training on
+Apple GPUs is not bit-identical between runs.
 
 For Qwen, Gemma and GPT-4.1 mini the Dreaddit answers to `chars_160` are in run folders of their own, `*_P1_chars160`, next
 to the same whole posts. `P1unsure` runs have a column `prob_unsure`, the probability of "Can't tell".
@@ -125,8 +128,8 @@ to the same whole posts. `P1unsure` runs have a column `prob_unsure`, the probab
 ## Models and data
 
 Every Hugging Face model is pinned to a revision in `configs/`. Those of the first five models were read from the local
-cache after the runs.
-The cache also held a second MentalRoBERTa snapshot (`115edd28`), downloaded seconds before the one below.
+cache after the runs. The cache also held a second MentalRoBERTa snapshot (`115edd28`), downloaded seconds before the
+one below.
 
 | Model | Source | Revision |
 | --- | --- | --- |
