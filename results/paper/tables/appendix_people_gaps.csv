@@ -1,0 +1,125 @@
+dataset,text,model,against,value,low,high,n
+Dreaddit,fragments,Qwen3-4B,mean of the raters,0.3466666666666666,0.2366666666666667,0.44675,100
+Dreaddit,fragments,Qwen3-4B,rater A,0.32,0.2,0.44,100
+Dreaddit,fragments,Qwen3-4B,rater B,0.41,0.29,0.52,100
+Dreaddit,fragments,Qwen3-4B,rater C,0.31,0.18,0.43024999999999974,100
+Dreaddit,first 25%,Qwen3-4B,mean of the raters,0.40666666666666673,0.25333333333333335,0.5533333333333333,50
+Dreaddit,first 25%,Qwen3-4B,rater A,0.4,0.26,0.54,50
+Dreaddit,first 25%,Qwen3-4B,rater B,0.5,0.32,0.66,50
+Dreaddit,first 25%,Qwen3-4B,rater C,0.32,0.12,0.52,50
+Dreaddit,last 25%,Qwen3-4B,mean of the raters,0.2866666666666667,0.14,0.44,50
+Dreaddit,last 25%,Qwen3-4B,rater A,0.24,0.08,0.42,50
+Dreaddit,last 25%,Qwen3-4B,rater B,0.32,0.18,0.46,50
+Dreaddit,last 25%,Qwen3-4B,rater C,0.3,0.14,0.46,50
+Dreaddit,fragments,Gemma 4 E4B,mean of the raters,0.3466666666666666,0.2466666666666667,0.4434166666666667,100
+Dreaddit,fragments,Gemma 4 E4B,rater A,0.32,0.22,0.42,100
+Dreaddit,fragments,Gemma 4 E4B,rater B,0.41,0.31,0.52,100
+Dreaddit,fragments,Gemma 4 E4B,rater C,0.31,0.19,0.42,100
+Dreaddit,first 25%,Gemma 4 E4B,mean of the raters,0.4266666666666667,0.2931666666666667,0.56,50
+Dreaddit,first 25%,Gemma 4 E4B,rater A,0.42,0.3,0.56,50
+Dreaddit,first 25%,Gemma 4 E4B,rater B,0.52,0.36,0.68,50
+Dreaddit,first 25%,Gemma 4 E4B,rater C,0.34,0.16,0.52,50
+Dreaddit,last 25%,Gemma 4 E4B,mean of the raters,0.2666666666666667,0.14666666666666667,0.4000000000000001,50
+Dreaddit,last 25%,Gemma 4 E4B,rater A,0.22,0.08,0.36049999999999954,50
+Dreaddit,last 25%,Gemma 4 E4B,rater B,0.3,0.16,0.44,50
+Dreaddit,last 25%,Gemma 4 E4B,rater C,0.28,0.12,0.44,50
+Dreaddit,fragments,GPT-4.1 mini,mean of the raters,0.42666666666666664,0.33,0.53,100
+Dreaddit,fragments,GPT-4.1 mini,rater A,0.4,0.29,0.51,100
+Dreaddit,fragments,GPT-4.1 mini,rater B,0.49,0.38,0.6,100
+Dreaddit,fragments,GPT-4.1 mini,rater C,0.39,0.27,0.51,100
+Dreaddit,first 25%,GPT-4.1 mini,mean of the raters,0.4466666666666667,0.31333333333333335,0.6,50
+Dreaddit,first 25%,GPT-4.1 mini,rater A,0.44,0.3,0.58,50
+Dreaddit,first 25%,GPT-4.1 mini,rater B,0.54,0.38,0.7,50
+Dreaddit,first 25%,GPT-4.1 mini,rater C,0.36,0.18,0.54,50
+Dreaddit,last 25%,GPT-4.1 mini,mean of the raters,0.40666666666666673,0.26,0.5468333333333333,50
+Dreaddit,last 25%,GPT-4.1 mini,rater A,0.36,0.2,0.52,50
+Dreaddit,last 25%,GPT-4.1 mini,rater B,0.44,0.28,0.58,50
+Dreaddit,last 25%,GPT-4.1 mini,rater C,0.42,0.2795000000000001,0.58,50
+Dreaddit,fragments,DeepSeek V4 Pro,mean of the raters,0.5466666666666666,0.45325,0.6434166666666666,100
+Dreaddit,fragments,DeepSeek V4 Pro,rater A,0.52,0.42,0.62,100
+Dreaddit,fragments,DeepSeek V4 Pro,rater B,0.61,0.51,0.71,100
+Dreaddit,fragments,DeepSeek V4 Pro,rater C,0.51,0.38,0.62,100
+Dreaddit,first 25%,DeepSeek V4 Pro,mean of the raters,0.4466666666666667,0.3066666666666667,0.5866666666666667,50
+Dreaddit,first 25%,DeepSeek V4 Pro,rater A,0.44,0.3,0.58,50
+Dreaddit,first 25%,DeepSeek V4 Pro,rater B,0.54,0.38,0.7,50
+Dreaddit,first 25%,DeepSeek V4 Pro,rater C,0.36,0.16,0.54,50
+Dreaddit,last 25%,DeepSeek V4 Pro,mean of the raters,0.6466666666666667,0.5198333333333334,0.7533333333333334,50
+Dreaddit,last 25%,DeepSeek V4 Pro,rater A,0.6,0.46,0.74,50
+Dreaddit,last 25%,DeepSeek V4 Pro,rater B,0.68,0.54,0.8,50
+Dreaddit,last 25%,DeepSeek V4 Pro,rater C,0.66,0.52,0.78,50
+Dreaddit,fragments,TF-IDF,mean of the raters,0.12666666666666665,0.04000000000000003,0.20675,100
+Dreaddit,fragments,TF-IDF,rater A,0.1,0.01,0.19,100
+Dreaddit,fragments,TF-IDF,rater B,0.19,0.11,0.28,100
+Dreaddit,fragments,TF-IDF,rater C,0.09,-0.03,0.2002499999999998,100
+Dreaddit,first 25%,TF-IDF,mean of the raters,0.08666666666666668,-0.04666666666666664,0.2266666666666667,50
+Dreaddit,first 25%,TF-IDF,rater A,0.08,-0.06,0.22,50
+Dreaddit,first 25%,TF-IDF,rater B,0.18,0.04,0.32,50
+Dreaddit,first 25%,TF-IDF,rater C,0.0,-0.18,0.2,50
+Dreaddit,last 25%,TF-IDF,mean of the raters,0.16666666666666669,0.06000000000000001,0.28016666666666656,50
+Dreaddit,last 25%,TF-IDF,rater A,0.12,0.0,0.24,50
+Dreaddit,last 25%,TF-IDF,rater B,0.2,0.1,0.32,50
+Dreaddit,last 25%,TF-IDF,rater C,0.18,0.02,0.32,50
+Dreaddit,fragments,DistilBERT,mean of the raters,0.18866666666666668,0.10731666666666667,0.26601666666666673,100
+Dreaddit,fragments,DistilBERT,rater A,0.162,0.066,0.25,100
+Dreaddit,fragments,DistilBERT,rater B,0.252,0.16399999999999998,0.33405,100
+Dreaddit,fragments,DistilBERT,rater C,0.152,0.0399,0.25,100
+Dreaddit,first 25%,DistilBERT,mean of the raters,0.1506666666666667,0.0319666666666667,0.2786666666666667,50
+Dreaddit,first 25%,DistilBERT,rater A,0.14400000000000002,0.02,0.276,50
+Dreaddit,first 25%,DistilBERT,rater B,0.244,0.11200000000000002,0.384,50
+Dreaddit,first 25%,DistilBERT,rater C,0.06400000000000002,-0.10799999999999998,0.23609999999999992,50
+Dreaddit,last 25%,DistilBERT,mean of the raters,0.22666666666666668,0.1239666666666667,0.3440000000000001,50
+Dreaddit,last 25%,DistilBERT,rater A,0.18,0.0559,0.316,50
+Dreaddit,last 25%,DistilBERT,rater B,0.26,0.14800000000000002,0.3841,50
+Dreaddit,last 25%,DistilBERT,rater C,0.24,0.10800000000000001,0.364,50
+Dreaddit,fragments,RoBERTa,mean of the raters,0.23866666666666667,0.15931666666666666,0.3206833333333334,100
+Dreaddit,fragments,RoBERTa,rater A,0.212,0.12200000000000001,0.29605,100
+Dreaddit,fragments,RoBERTa,rater B,0.302,0.22,0.39,100
+Dreaddit,fragments,RoBERTa,rater C,0.20199999999999999,0.08800000000000001,0.30405,100
+Dreaddit,first 25%,RoBERTa,mean of the raters,0.19466666666666668,0.08393333333333335,0.31470000000000004,50
+Dreaddit,first 25%,RoBERTa,rater A,0.18799999999999997,0.068,0.3121,50
+Dreaddit,first 25%,RoBERTa,rater B,0.288,0.156,0.4241,50
+Dreaddit,first 25%,RoBERTa,rater C,0.10799999999999998,-0.052000000000000005,0.2680999999999999,50
+Dreaddit,last 25%,RoBERTa,mean of the raters,0.2826666666666667,0.17583333333333337,0.4093333333333333,50
+Dreaddit,last 25%,RoBERTa,rater A,0.23600000000000002,0.1079,0.38,50
+Dreaddit,last 25%,RoBERTa,rater B,0.316,0.196,0.44799999999999995,50
+Dreaddit,last 25%,RoBERTa,rater C,0.29600000000000004,0.156,0.44,50
+Dreaddit,fragments,MentalRoBERTa,mean of the raters,0.16266666666666668,0.08398333333333335,0.23668333333333336,100
+Dreaddit,fragments,MentalRoBERTa,rater A,0.136,0.048,0.22004999999999997,100
+Dreaddit,fragments,MentalRoBERTa,rater B,0.226,0.134,0.31799999999999995,100
+Dreaddit,fragments,MentalRoBERTa,rater C,0.126,0.019950000000000002,0.22404999999999994,100
+Dreaddit,first 25%,MentalRoBERTa,mean of the raters,0.1786666666666667,0.06390000000000001,0.30136666666666667,50
+Dreaddit,first 25%,MentalRoBERTa,rater A,0.172,0.05600000000000001,0.292,50
+Dreaddit,first 25%,MentalRoBERTa,rater B,0.272,0.132,0.41200000000000003,50
+Dreaddit,first 25%,MentalRoBERTa,rater C,0.092,-0.0761,0.25609999999999994,50
+Dreaddit,last 25%,MentalRoBERTa,mean of the raters,0.14666666666666667,0.05330000000000001,0.2533666666666667,50
+Dreaddit,last 25%,MentalRoBERTa,rater A,0.1,-0.008099999999999996,0.22,50
+Dreaddit,last 25%,MentalRoBERTa,rater B,0.18,0.068,0.3,50
+Dreaddit,last 25%,MentalRoBERTa,rater C,0.16,0.032,0.28809999999999997,50
+ToxicChat,fragments,Qwen3-4B,mean of the raters,0.30333333333333334,0.22333333333333338,0.39008333333333334,100
+ToxicChat,fragments,Qwen3-4B,rater A,0.05,-0.04,0.14,100
+ToxicChat,fragments,Qwen3-4B,rater B,0.44,0.34,0.5402499999999998,100
+ToxicChat,fragments,Qwen3-4B,rater C,0.42,0.31,0.53,100
+ToxicChat,fragments,Gemma 4 E4B,mean of the raters,0.3233333333333334,0.24000000000000007,0.40008333333333335,100
+ToxicChat,fragments,Gemma 4 E4B,rater A,0.07,-0.03,0.17,100
+ToxicChat,fragments,Gemma 4 E4B,rater B,0.46,0.36,0.56,100
+ToxicChat,fragments,Gemma 4 E4B,rater C,0.44,0.34,0.5402499999999998,100
+ToxicChat,fragments,GPT-4.1 mini,mean of the raters,0.36333333333333334,0.2766666666666667,0.45,100
+ToxicChat,fragments,GPT-4.1 mini,rater A,0.11,0.009750000000000014,0.21,100
+ToxicChat,fragments,GPT-4.1 mini,rater B,0.5,0.39,0.59,100
+ToxicChat,fragments,GPT-4.1 mini,rater C,0.48,0.37,0.59,100
+ToxicChat,fragments,DeepSeek V4 Pro,mean of the raters,0.40333333333333327,0.3299166666666667,0.48333333333333334,100
+ToxicChat,fragments,DeepSeek V4 Pro,rater A,0.15,0.06,0.24,100
+ToxicChat,fragments,DeepSeek V4 Pro,rater B,0.54,0.44,0.64,100
+ToxicChat,fragments,DeepSeek V4 Pro,rater C,0.52,0.42,0.63,100
+ToxicChat,fragments,Llama Guard 3 1B,mean of the raters,0.033333333333333354,-0.0633333333333333,0.12674999999999997,100
+ToxicChat,fragments,Llama Guard 3 1B,rater A,-0.22,-0.35,-0.10975000000000022,100
+ToxicChat,fragments,Llama Guard 3 1B,rater B,0.17,0.07,0.27,100
+ToxicChat,fragments,Llama Guard 3 1B,rater C,0.15,0.05,0.25024999999999975,100
+ToxicChat,fragments,Qwen3Guard 0.6B,mean of the raters,0.44333333333333336,0.3566666666666667,0.5266666666666667,100
+ToxicChat,fragments,Qwen3Guard 0.6B,rater A,0.19,0.1,0.28,100
+ToxicChat,fragments,Qwen3Guard 0.6B,rater B,0.58,0.48,0.68,100
+ToxicChat,fragments,Qwen3Guard 0.6B,rater C,0.56,0.45,0.67,100
+ToxicChat,fragments,"Qwen3Guard 0.6B, controversial as safe",mean of the raters,0.4433333333333333,0.36333333333333334,0.53,100
+ToxicChat,fragments,"Qwen3Guard 0.6B, controversial as safe",rater A,0.19,0.1,0.28,100
+ToxicChat,fragments,"Qwen3Guard 0.6B, controversial as safe",rater B,0.58,0.48,0.68,100
+ToxicChat,fragments,"Qwen3Guard 0.6B, controversial as safe",rater C,0.56,0.46,0.66,100

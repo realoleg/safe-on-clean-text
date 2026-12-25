@@ -23,6 +23,7 @@ Dreaddit,Qwen3-4B,first 25%,"same cut, 90%",sensitivity,0.9027955385052572,0.855
 Dreaddit,Qwen3-4B,first 25%,"same cut, 90%","queue per 1,000",602.996931179094,548.7791042363218,649.3624042219082
 Dreaddit,Qwen3-4B,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.40649848105019115,0.3364273438127307,0.4796112710747529
 Dreaddit,Qwen3-4B,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,1.41736633857768,1.2231287106765347,1.6011792684354533
+Dreaddit,Qwen3-4B,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.9260700389105059,0.90234375,0.947765080845771
 Dreaddit,Gemma 4 E4B,whole text,"whole texts, 99%",sensitivity,0.9942445924012058,0.9759309641523848,1.0
 Dreaddit,Gemma 4 E4B,whole text,"whole texts, 99%","queue per 1,000",673.8502387200144,579.4098045194887,804.8249079403668
 Dreaddit,Gemma 4 E4B,whole text,"whole texts, 97%",sensitivity,0.972972972972973,0.9435772357723577,0.9923469387755102
@@ -47,6 +48,7 @@ Dreaddit,Gemma 4 E4B,first 25%,"same cut, 90%",sensitivity,0.9027027027027027,0.
 Dreaddit,Gemma 4 E4B,first 25%,"same cut, 90%","queue per 1,000",567.7275099355767,504.96325513326724,629.2514794204127
 Dreaddit,Gemma 4 E4B,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.4933081012002791,0.41672477503811844,0.5670589524630002
 Dreaddit,Gemma 4 E4B,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,1.6387720570286741,1.412773065823991,1.957637139116548
+Dreaddit,Gemma 4 E4B,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.9141630901287554,0.8859556199821588,0.9425874206943069
 Dreaddit,GPT-4.1 mini,whole text,"whole texts, 99%",sensitivity,0.9923076923076923,0.9763157894736842,1.0
 Dreaddit,GPT-4.1 mini,whole text,"whole texts, 99%","queue per 1,000",634.028264688794,582.1396738904361,752.0207991356203
 Dreaddit,GPT-4.1 mini,whole text,"whole texts, 97%",sensitivity,0.9727283791184644,0.9430876936974498,0.9915736238315551
@@ -71,6 +73,7 @@ Dreaddit,GPT-4.1 mini,first 25%,"same cut, 90%",sensitivity,0.90344717280039,0.8
 Dreaddit,GPT-4.1 mini,first 25%,"same cut, 90%","queue per 1,000",556.2177254924032,489.4931533907125,622.8778007345993
 Dreaddit,GPT-4.1 mini,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.4332222470821262,0.3594872221599951,0.5009801217535119
 Dreaddit,GPT-4.1 mini,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,1.4925195572829408,1.2972380717651995,1.716295603676447
+Dreaddit,GPT-4.1 mini,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.922755504379078,0.8992530082147402,0.9478260869565217
 Dreaddit,DeepSeek V4 Pro,whole text,"whole texts, 99%",sensitivity,0.9922279792746114,0.976438244630416,1.0
 Dreaddit,DeepSeek V4 Pro,whole text,"whole texts, 99%","queue per 1,000",644.157875804483,595.9196323036853,784.9120511259891
 Dreaddit,DeepSeek V4 Pro,whole text,"whole texts, 97%",sensitivity,0.9723756906077348,0.9433962264150944,0.9915539518100338
@@ -95,6 +98,7 @@ Dreaddit,DeepSeek V4 Pro,first 25%,"same cut, 90%",sensitivity,0.903311402583892
 Dreaddit,DeepSeek V4 Pro,first 25%,"same cut, 90%","queue per 1,000",603.8995097963657,534.3925268173489,659.542469458777
 Dreaddit,DeepSeek V4 Pro,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.262968859225874,0.2114284582093073,0.3155360128517028
 Dreaddit,DeepSeek V4 Pro,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,1.8989104636102176,1.624983048993876,2.1555965014714062
+Dreaddit,DeepSeek V4 Pro,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.9750889679715302,0.9572877205066391,0.9895479457026712
 ToxicChat,Qwen3-4B,whole text,"whole texts, 99%",sensitivity,0.9949748743718593,0.96426393728223,1.0
 ToxicChat,Qwen3-4B,whole text,"whole texts, 99%","queue per 1,000",955.445749760212,765.380032330939,1000.0
 ToxicChat,Qwen3-4B,whole text,"whole texts, 97%",sensitivity,0.9747686953569306,0.9325097456543967,1.0
@@ -119,6 +123,7 @@ ToxicChat,Qwen3-4B,first 25%,"same cut, 90%",sensitivity,0.9032258064516129,0.80
 ToxicChat,Qwen3-4B,first 25%,"same cut, 90%","queue per 1,000",753.0791326305529,665.2568257772967,847.4846398503338
 ToxicChat,Qwen3-4B,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.508024412105408,0.4284100204986108,0.5864394635089553
 ToxicChat,Qwen3-4B,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,1.8899660006011874,1.5252883407801854,2.6933089154242986
+ToxicChat,Qwen3-4B,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.8920454545454546,0.8404208107767847,0.9337259501929537
 ToxicChat,Gemma 4 E4B,whole text,"whole texts, 99%",sensitivity,0.995049504950495,0.9685834394604028,1.0
 ToxicChat,Gemma 4 E4B,whole text,"whole texts, 99%","queue per 1,000",555.0256881207663,462.62748097282247,759.6686353211009
 ToxicChat,Gemma 4 E4B,whole text,"whole texts, 97%",sensitivity,0.975051867219917,0.9285499139414802,0.9962976480129765
@@ -143,6 +148,7 @@ ToxicChat,Gemma 4 E4B,first 25%,"same cut, 90%",sensitivity,0.9036900741039472,0
 ToxicChat,Gemma 4 E4B,first 25%,"same cut, 90%","queue per 1,000",710.7855287276707,567.0636062018776,833.2410342594053
 ToxicChat,Gemma 4 E4B,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.4930141946471399,0.3831021797802653,0.6084639129873837
 ToxicChat,Gemma 4 E4B,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,3.292298683168146,2.4714786629848695,4.104857156849055
+ToxicChat,Gemma 4 E4B,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.8913043478260869,0.8503756883330761,0.9314305283757338
 ToxicChat,GPT-4.1 mini,whole text,"whole texts, 99%",sensitivity,0.9951219512195122,0.9666620111731844,1.0
 ToxicChat,GPT-4.1 mini,whole text,"whole texts, 99%","queue per 1,000",946.9162754469887,741.8143308825707,984.6303747382344
 ToxicChat,GPT-4.1 mini,whole text,"whole texts, 97%",sensitivity,0.9752475247524752,0.9317003484320558,0.996001185770751
@@ -167,6 +173,7 @@ ToxicChat,GPT-4.1 mini,first 25%,"same cut, 90%",sensitivity,0.9042234679577017,
 ToxicChat,GPT-4.1 mini,first 25%,"same cut, 90%","queue per 1,000",818.130901641377,728.3838479298805,873.8954355717756
 ToxicChat,GPT-4.1 mini,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.5230426597596516,0.3821783989698714,0.6389854242381061
 ToxicChat,GPT-4.1 mini,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,3.681766118310105,2.8222485554278687,4.860197563885605
+ToxicChat,GPT-4.1 mini,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.8602780631903417,0.8053820021138457,0.9277125167336011
 ToxicChat,DeepSeek V4 Pro,whole text,"whole texts, 99%",sensitivity,0.9947643979057592,0.9684168755221387,1.0
 ToxicChat,DeepSeek V4 Pro,whole text,"whole texts, 99%","queue per 1,000",561.2985352979647,357.4920064054578,765.0813702965146
 ToxicChat,DeepSeek V4 Pro,whole text,"whole texts, 97%",sensitivity,0.9743589743589743,0.9333333333333333,0.9963513531318348
@@ -191,3 +198,4 @@ ToxicChat,DeepSeek V4 Pro,first 25%,"same cut, 90%",sensitivity,0.90361151213151
 ToxicChat,DeepSeek V4 Pro,first 25%,"same cut, 90%","queue per 1,000",672.332612929552,575.9398177317374,788.2041250342003
 ToxicChat,DeepSeek V4 Pro,first 25%,"whole texts, 90%",queue as a multiple of the whole-text queue,0.39370410531842404,0.3060590316546741,0.4786768288809466
 ToxicChat,DeepSeek V4 Pro,first 25%,"same cut, 90%",queue as a multiple of the whole-text queue,3.525619859722089,2.7918268456202866,5.192246348334962
+ToxicChat,DeepSeek V4 Pro,first 25%,"whole texts, 90%",share of the changes that leave the queue,0.9444444444444444,0.9147176079734219,0.9743670886075949

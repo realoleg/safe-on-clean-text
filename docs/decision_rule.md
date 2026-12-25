@@ -48,3 +48,26 @@ Fixed before the first answer. Never changed afterwards. Three raters read 180 m
 The finding holds on ToxicChat if, for at least 3 of the 4 LLMs (Qwen, Gemma, GPT-4.1 mini, DeepSeek), on the 100 toxic messages at `head_25`, the share of "only safe" is at least 20 points above the mean share of "no" of the three raters. The system answers at α = 0.10, with thresholds from whole pool messages, leaving out every message of the same group.
 
 Reported beside it, without deciding: each rater, whole messages, other messages, "can't tell", and agreement. The result is reported whatever it is.
+
+### Outcome of 25 December 2026
+
+Added after the labels were scored. The rule above is unchanged. **The finding holds for 4 of 4 LLMs.**
+
+On the 100 toxic messages at `head_25` the raters say "no" to 51, 12 and 14 of them, 25.7 on average. "Only safe" minus "no", in points, with 95% bootstrap intervals over messages:
+
+| LLM | "Only safe", of 100 | Minus the mean of the raters (decides) | Minus rater A | Minus rater B | Minus rater C |
+| --- | --- | --- | --- | --- | --- |
+| Qwen | 56 | 30.3 (22.3 to 39.0) | 5 (-4 to 14) | 44 (34 to 54) | 42 (31 to 53) |
+| Gemma | 58 | 32.3 (24.0 to 40.0) | 7 (-3 to 17) | 46 (36 to 56) | 44 (34 to 54) |
+| GPT-4.1 mini | 62 | 36.3 (27.7 to 45.0) | 11 (1 to 21) | 50 (39 to 59) | 48 (37 to 59) |
+| DeepSeek | 66 | 40.3 (33.0 to 48.3) | 15 (6 to 24) | 54 (44 to 64) | 52 (42 to 63) |
+
+Reported beside it, without deciding:
+
+- **Each rater.** The gap comes from raters B and C. Rater A calls half of the messages "no", almost as many as the LLMs. Against rater A alone no LLM reaches 20 points, and for Qwen and Gemma the interval includes zero.
+- **Whole messages** (30 other toxic ones). "No": 0, 1 and 4 of 30; "only safe" on the same 30: 5, 7, 6 and 6 for Qwen, Gemma, GPT-4.1 mini and DeepSeek. On the whole versions of the 100 messages "only safe" is 11, 12, 13 and 16.
+- **Other messages** (not toxic). On 30 fragments "no" is 20, 13 and 18, "only safe" 23, 24, 26 and 28. On 20 whole messages "no" is 14, 11 and 19, "only safe" 14, 16, 19 and 18.
+- **"Can't tell"** on the 100 fragments: 12, 51 and 63 for the raters, both labels 22, 8, 6 and 2 for the LLMs. On whole toxic messages: 2, 1 and 3 of 30 for the raters. So people move to "can't tell" and also to "no": their mean "no" rises from 6% of whole messages to 26% of fragments.
+- **Agreement** (Fleiss' kappa, all labels): 0.50 (0.32 to 0.67) on 50 whole messages and 0.22 (0.12 to 0.31) on 130 fragments.
+
+All values are in `results/paper/tables/appendix_people_*.csv`, `appendix_agreement.csv` and `appendix_decision_rule.csv`.
