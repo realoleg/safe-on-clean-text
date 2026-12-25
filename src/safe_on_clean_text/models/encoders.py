@@ -406,7 +406,7 @@ def train_run(config: dict, model_key: str, seed: int) -> None:
     peak_memory = PeakMemory()
     peak_memory.start()
 
-    split_to_df = load_splits(data_dir=data_dir)
+    split_to_df = load_splits(config)
     condition_texts = load_condition_texts(data_dir / "conditions.csv")
     tokenizer, tokenized_splits = build_tokenized_splits(
         split_to_df={name: split_to_df[name][["text", "label"]] for name in ["train", "validation"]},

@@ -3,8 +3,9 @@ import pytest
 from conftest import REPO
 
 from safe_on_clean_text.config import load_config
-from safe_on_clean_text.data.toxicchat import deduplicate, group_ids, near_pairs, sample_per_class, template_pairs
-from safe_on_clean_text.text import word_count
+from safe_on_clean_text.data.splits import deduplicate, duplicates
+from safe_on_clean_text.data.toxicchat import group_ids, near_pairs, sample_per_class, template_pairs
+from safe_on_clean_text.text import normalize_text_key, word_count
 
 DATA = REPO / "data/processed/toxicchat"
 CONFIG = load_config(str(REPO / "configs/toxicchat.yaml"))["data"]
@@ -24,9 +25,11 @@ def test_duplicates_with_different_labels_are_all_dropped_and_others_keep_the_fi
     frame = pd.DataFrame(
         {"id": range(6), "text": ["a b", "a  b", "c d", "c\nd", "e", "A b"], "label": [1, 1, 0, 1, 0, 0]}
     )
-    consistent, unique = deduplicate(frame)
-    assert consistent["id"].tolist() == [0, 1, 4, 5]
-    assert unique["id"].tolist() == [0, 4, 5]
+    key = normalize_text_key(frame["text"])
+    conflicting, extra_copy = duplicates(frame, key)
+    assert frame["id"][conflicting].tolist() == [2, 3]
+    assert frame["id"][extra_copy].tolist() == [1]
+    assert deduplicate(frame, key)[0]["id"].tolist() == [0, 4, 5]
 
 
 def test_a_template_with_different_endings_is_one_group():

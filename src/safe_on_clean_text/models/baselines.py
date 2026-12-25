@@ -10,7 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
 from sklearn.pipeline import Pipeline
 
-from safe_on_clean_text.data.splits import load_split
+from safe_on_clean_text.data.splits import load_splits
 from safe_on_clean_text.degradations import iter_prediction_inputs, load_condition_texts
 from safe_on_clean_text.models.predictions import (
     prediction_rows,
@@ -95,9 +95,7 @@ def train(config: dict) -> None:
     max_features = int(baseline_config["max_features"])
     ngram_range = tuple(baseline_config["ngram_range"])
 
-    split_to_df = {
-        name: load_split(data_dir / f"{name}.csv") for name in ["train", "validation", "calibration", "test"]
-    }
+    split_to_df = load_splits(config)
     condition_texts = load_condition_texts(data_dir / "conditions.csv")
 
     logreg, best_c, c_scores = fit_logreg_with_c_selection(

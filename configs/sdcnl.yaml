@@ -19,11 +19,8 @@ data:
     validation_folds: [10, 11]
     calibration_folds: [12, 15]
     test_folds: [16, 19]
-    random_state: 42
     min_rows: 340
     min_rows_per_class: 150
-    min_calibration_rows: null
-    min_calibration_rows_per_class: null
 
 extra_texts: null
 prompt_analysis: null

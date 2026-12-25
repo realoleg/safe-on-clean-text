@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-from itertools import combinations, count
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from datasets import load_dataset
-from sklearn.model_selection import StratifiedGroupKFold
+
+from safe_on_clean_text.data.splits import deduplicate, save_splits, split_by_group
+from safe_on_clean_text.text import normalize_text_key
 
 SPLIT_NAMES = ["train", "validation", "calibration", "test"]
 POOL_SPLITS = ["train", "validation", "calibration"]
@@ -37,18 +39,13 @@ BASE_COLUMNS = [
 
 def load_dreaddit_dataset(dataset_name: str, revision: str) -> dict[str, pd.DataFrame]:
     dataset = load_dataset(dataset_name, revision=revision)
-
-    splits = {}
-    for split_name in ["train", "validation", "test"]:
-        splits[split_name] = dataset[split_name].to_pandas()
-
-    return splits
+    return {name: dataset[name].to_pandas() for name in ["train", "validation", "test"]}
 
 
 def select_columns(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Keep ids, metadata, text, label and all LIWC features; add the domain.
-    confidence = 0 marks a missing agreement score and becomes NaN.
+    Ids, metadata, text, label and the LIWC features; adds the domain. confidence = 0 marks a missing agreement score and
+    becomes NaN. Nothing reads the LIWC features, but the split files have committed checksums.
     """
 
     unknown = sorted(set(df["subreddit"]) - set(SUBREDDIT_TO_DOMAIN))
@@ -68,89 +65,19 @@ def select_columns(df: pd.DataFrame) -> pd.DataFrame:
     return out[BASE_COLUMNS + liwc_columns].reset_index(drop=True)
 
 
-def normalize_text_key(texts: pd.Series) -> pd.Series:
+def deduplicate_pool(pool_df: pd.DataFrame, test_df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     """
-    Duplicate key: strip and collapse internal whitespace runs; case is kept.
-    """
-
-    return texts.str.strip().str.replace(r"\s+", " ", regex=True)
-
-
-def deduplicate_pool(
-    pool_df: pd.DataFrame,
-    test_df: pd.DataFrame,
-) -> tuple[pd.DataFrame, dict[str, int]]:
-    """
-    Within the pool: identical labels -> keep the first copy, conflicting labels -> drop all copies.
-    Pool rows that duplicate a test row are dropped; the test split is not changed.
+    Duplicates within the pool, then pool rows that repeat a test row, are dropped; the test split is not changed.
     """
 
-    key = normalize_text_key(pool_df["text"])
-    group_size = key.map(key.value_counts())
-    n_labels = pool_df.groupby(key)["label"].transform("nunique")
-
-    is_conflicting = n_labels > 1
-    is_extra_copy = key.duplicated(keep="first") & ~is_conflicting
-    deduped = pool_df[~is_conflicting & ~is_extra_copy]
-
-    in_test = normalize_text_key(deduped["text"]).isin(normalize_text_key(test_df["text"]))
-    deduped = deduped[~in_test].reset_index(drop=True)
-
+    deduped, stats = deduplicate(pool_df, normalize_text_key(pool_df["text"]))
     test_key = normalize_text_key(test_df["text"])
-    stats = {
-        "duplicate_groups": int(key[group_size > 1].nunique()),
-        "conflicting_label_groups": int(key[is_conflicting].nunique()),
-        "rows_removed_extra_copies": int(is_extra_copy.sum()),
-        "rows_removed_conflicting_labels": int(is_conflicting.sum()),
+    in_test = normalize_text_key(deduped["text"]).isin(test_key)
+    stats |= {
         "rows_removed_test_duplicates": int(in_test.sum()),
         "test_duplicate_groups": int(test_key[test_key.duplicated()].nunique()),
     }
-    return deduped, stats
-
-
-def assign_folds(df: pd.DataFrame, n_splits: int, random_state: int) -> np.ndarray:
-    """
-    Fold k = the k-th test fold yielded by StratifiedGroupKFold(...).split(),
-    grouped by post_id and stratified by label.
-    """
-
-    splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-    folds = np.full(len(df), fill_value=-1, dtype=int)
-    for fold, (_, test_idx) in enumerate(splitter.split(df, df["label"], groups=df["post_id"])):
-        folds[test_idx] = fold
-
-    assert (folds >= 0).all()
-    return folds
-
-
-def split_pool(
-    pool_df: pd.DataFrame,
-    split_config: dict[str, Any],
-) -> tuple[dict[str, pd.DataFrame], int]:
-    """
-    Split the pool by post into train / validation / calibration.
-    Retries random_state + 1, + 2, ... until calibration meets the minimum size per split and per class.
-    Returns the splits and the random_state used.
-    """
-
-    for random_state in count(split_config["random_state"]):
-        folds = assign_folds(pool_df, split_config["n_splits"], random_state)
-
-        splits = {}
-        for split_name in POOL_SPLITS:
-            first, last = split_config[f"{split_name}_folds"]
-            in_split = (folds >= first) & (folds <= last)
-            splits[split_name] = pool_df[in_split].reset_index(drop=True)
-
-        assert sum(len(df) for df in splits.values()) == len(pool_df)
-
-        calibration = splits["calibration"]
-        class_counts = calibration["label"].value_counts()
-        if (
-            len(calibration) >= split_config["min_calibration_rows"]
-            and class_counts.reindex([0, 1], fill_value=0).min() >= split_config["min_calibration_rows_per_class"]
-        ):
-            return splits, random_state
+    return deduped[~in_test].reset_index(drop=True), stats
 
 
 def check_overlaps(splits: dict[str, pd.DataFrame]) -> dict[tuple[str, str], dict[str, int]]:
@@ -219,21 +146,6 @@ def build_split_report(
     return pd.DataFrame(rows, columns=["section", "split", "key", "value"])
 
 
-def save_splits(splits: dict[str, pd.DataFrame], output_dir: str | Path) -> None:
-    output_path = Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
-
-    for split_name, df in splits.items():
-        df.to_csv(output_path / f"{split_name}.csv", index=False)
-
-
-def summarize_split(df: pd.DataFrame, split_name: str) -> str:
-    n_rows = len(df)
-    class_balance = df["label"].value_counts(normalize=True).sort_index().round(3).to_dict()
-
-    return f"{split_name}: n={n_rows}, posts={df['post_id'].nunique()}, class_balance={class_balance}"
-
-
 def prepare(config: dict) -> None:
     """
     Dreaddit from Hugging Face (pinned revision) -> post-level train / validation / calibration / test splits and
@@ -252,7 +164,7 @@ def prepare(config: dict) -> None:
     raw_sizes["pool"] = len(pool_df)
 
     pool_df, dedup_stats = deduplicate_pool(pool_df, test_df)
-    pool_splits, random_state_used = split_pool(pool_df, split_config)
+    pool_splits, random_state_used = split_by_group(pool_df, "post_id", split_config, POOL_SPLITS, ["calibration"])
 
     processed_splits = {**pool_splits, "test": test_df}
     overlaps = check_overlaps(processed_splits)
@@ -271,11 +183,7 @@ def prepare(config: dict) -> None:
         overlaps=overlaps,
     )
 
-    save_splits(processed_splits, output_dir=output_dir)
+    save_splits(processed_splits, output_dir)
     report_df.to_csv(output_dir / "split_report.csv", index=False)
 
-    print("Processed splits saved to... ", output_dir.resolve())
-    print(f"random_state used: {random_state_used}")
-    print(f"duplicates: {dedup_stats}")
-    for split_name, df in processed_splits.items():
-        print(summarize_split(df, split_name))
+    print(report_df.to_string(index=False))

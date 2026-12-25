@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 from conftest import REPO
 
-from safe_on_clean_text.data.dreaddit import normalize_text_key
-from safe_on_clean_text.data.sdcnl import split_by_author
+from safe_on_clean_text.data.splits import split_by_group
 from safe_on_clean_text.evaluation.resplits import make_replicates
+from safe_on_clean_text.text import normalize_text_key
 
 SPLITS = ["train", "validation", "calibration", "test"]
 
@@ -48,7 +48,7 @@ def test_author_split_keeps_every_author_in_one_split(rng):
         "min_rows": 300,
         "min_rows_per_class": 100,
     }
-    splits, _ = split_by_author(frame, config)
+    splits, _ = split_by_group(frame, "author_group", config, SPLITS, ["calibration", "test"])
     assert sum(len(df) for df in splits.values()) == n
     for a, b in combinations(splits, 2):
         assert not set(splits[a]["author_group"]) & set(splits[b]["author_group"])

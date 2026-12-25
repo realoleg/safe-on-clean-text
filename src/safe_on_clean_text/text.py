@@ -9,3 +9,11 @@ def word_count(texts: pd.Series) -> pd.Series:
     """
 
     return texts.astype(str).str.split().str.len().astype(int)
+
+
+def normalize_text_key(texts: pd.Series) -> pd.Series:
+    """
+    Duplicate key: strip and collapse internal whitespace runs; case is kept.
+    """
+
+    return texts.str.strip().str.replace(r"\s+", " ", regex=True)

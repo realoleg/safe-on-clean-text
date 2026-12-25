@@ -10,8 +10,8 @@ from scipy.sparse import coo_matrix, csr_matrix, diags, triu
 from scipy.sparse.csgraph import connected_components
 from sklearn.feature_extraction.text import CountVectorizer
 
-from safe_on_clean_text.data.dreaddit import normalize_text_key
-from safe_on_clean_text.text import word_count
+from safe_on_clean_text.data.splits import deduplicate, duplicates, save_splits
+from safe_on_clean_text.text import normalize_text_key, word_count
 
 COLUMNS = ["id", "conv_id", "group", "group_old", "label", "jailbreak", "text"]
 LABEL_NAMES = {1: "toxic", 0: "other"}
@@ -35,17 +35,6 @@ def load_messages(dataset_name: str, subset: str, revision: str) -> pd.DataFrame
             "human_annotation": raw["human_annotation"],
         }
     )
-
-
-def deduplicate(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Identical texts up to whitespace: conflicting labels -> drop every copy, else keep the first copy.
-    Returns the frame after the first and after the second step.
-    """
-
-    key = normalize_text_key(frame["text"])
-    consistent = frame[frame.groupby(key)["label"].transform("nunique") == 1]
-    return consistent, consistent[~key[consistent.index].duplicated()]
 
 
 def word_sequences(texts: pd.Series, n: int) -> csr_matrix:
@@ -161,40 +150,39 @@ def prepare(config: dict) -> None:
     data.processed_dir.
     """
 
-    data, seed = config["data"], int(config["seed"])
-    sizes = {1: int(data["max_toxic"]), 0: int(data["max_other"])}
+    data, seed = config["data"], config["seed"]
+    sizes = {1: data["max_toxic"], 0: data["max_other"]}
     near, first_rule = data["near_identical"], data["near_identical_old"]
-    max_similarity, max_similarity_old = float(near["max_similarity"]), float(first_rule["max_similarity"])
+    max_similarity, max_similarity_old = near["max_similarity"], first_rule["max_similarity"]
     output_dir = Path(data["processed_dir"])
-    output_dir.mkdir(parents=True, exist_ok=True)
 
     messages = load_messages(data["dataset_name"], data["subset"], data["revision"])
     annotated = messages[messages["human_annotation"]]
     words = word_count(annotated["text"])
-    long = annotated[words >= int(data["min_words"])]
-    consistent, unique = deduplicate(long)
-    unique = unique.reset_index(drop=True)
+    long = annotated[words >= data["min_words"]]
+    conflicting, extra_copy = duplicates(long, normalize_text_key(long["text"]))
+    consistent, unique = long[~conflicting], long[~conflicting & ~extra_copy].reset_index(drop=True)
 
-    pairs = template_pairs(unique["text"], int(near["n_words"]))
+    pairs = template_pairs(unique["text"], near["n_words"])
     unique["group"] = group_ids(unique["id"], pairs, max_similarity)
-    pairs_old = near_pairs(unique["text"], int(first_rule["n_words"]))
+    pairs_old = near_pairs(unique["text"], first_rule["n_words"])
     unique["group_old"] = group_ids(unique["id"], pairs_old, max_similarity_old)
     pool = sample_per_class(unique, sizes, seed)
 
     # Check messages: shorter than the pool allows and not linked to any message the pool was drawn from (first
     # rule, so that they stay the ones that were checked).
     first, last = data["check_words"]
-    short = deduplicate(annotated[words.between(first, last)])[1]
+    short = annotated[words.between(first, last)]
+    short, _ = deduplicate(short, normalize_text_key(short["text"]))
     both = pd.concat([unique, short], ignore_index=True)
-    links = near_pairs(both["text"], int(first_rule["n_words"]))
+    links = near_pairs(both["text"], first_rule["n_words"])
     links = links[(links["similarity"] > max_similarity_old) & (links["a"] < len(unique))]
     free = short[~short["id"].isin(both["id"].iloc[links["b"]])]
     free = free.assign(group=free["id"], group_old=free["id"])
-    check = sample_per_class(free, dict.fromkeys(sizes, int(data["check_per_class"])), seed)
+    check = sample_per_class(free, dict.fromkeys(sizes, data["check_per_class"]), seed)
 
     splits = {"pool": pool, "check": check}
-    for name, frame in splits.items():
-        frame[COLUMNS].to_csv(output_dir / f"{name}.csv", index=False)
+    save_splits({name: frame[COLUMNS] for name, frame in splits.items()}, output_dir)
     steps = {
         "all": messages,
         "human_annotated": annotated,
@@ -206,6 +194,6 @@ def prepare(config: dict) -> None:
     report = split_report(steps, splits)
     report.to_csv(output_dir / "split_report.csv", index=False)
     (output_dir / "border_pairs.md").write_text(
-        border_pairs_text(unique, pairs, max_similarity, int(near["n_border_pairs"]))
+        border_pairs_text(unique, pairs, max_similarity, near["n_border_pairs"])
     )
     print(report.to_string(index=False))

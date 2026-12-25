@@ -18,10 +18,10 @@ data:
     train_folds: [0, 11]
     validation_folds: [12, 14]
     calibration_folds: [15, 19]
-    # Incremented until the calibration minimums below hold.
+    # Incremented until calibration (SDCNL: calibration and test) has the minimums below.
     random_state: 42
-    min_calibration_rows: 650
-    min_calibration_rows_per_class: 300
+    min_rows: 650
+    min_rows_per_class: 300
 
 baselines:
   max_features: 20000
