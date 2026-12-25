@@ -203,9 +203,8 @@ def test_auroc_allows_infinite_scores():
     assert out["auroc"].item() == pytest.approx(3.5 / 4)
 
 
-def test_share_of_changes_that_leave_the_queue():
-    # Whole texts: risk scores 0-9 for both classes, so the risk threshold keeps the risk scores 1-9 of the calibration
-    # half. Cut: two texts fall below it and one rises above it.
+def test_share_of_changes_that_leave_the_queue_is_counted_at_the_risk_share():
+    # Ten texts per class, risk scores 0-9. When cut, 2 of 10 risk texts leave the queue and 1 of 10 other texts joins.
     label = np.repeat([1, 0], 10)
     whole = np.tile(np.arange(10.0), 2)
     cut = whole.copy()
@@ -215,5 +214,9 @@ def test_share_of_changes_that_leave_the_queue():
         for name, score in [("clean", whole), ("head_25", cut)]
     }
     everything = np.arange(20)
-    leaving = leaving_share(frames, [(everything, everything)], "head_25", 0.2)
-    assert leaving["leaves_queue"].tolist() == [2 / 3]
+    at_half, at_tenth = (
+        leaving_share(frames, [(everything, everything)], "head_25", 0.2, risk_share)["leaves_queue"].item()
+        for risk_share in (0.5, 0.1)
+    )
+    # Per 1,000 texts at 10% risk, 20 leave and 90 join. Counting the texts themselves gives 2 of 3, as at 50% risk.
+    assert at_tenth == pytest.approx(20 / 110) and at_half == pytest.approx(2 / 3)

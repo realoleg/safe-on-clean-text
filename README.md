@@ -42,7 +42,8 @@ the check allows; figure files are identical on Apple silicon only.
 
 Each text gets one of four answers: only risk, only safe, both labels, or empty. A text is in the queue if its answer
 has the risk label. Sensitivity is the share of risk texts in the queue. The queue is counted per 1,000 texts, at a risk
-share of 10% (Reddit) or 7.3% (ToxicChat).
+share of 10% (Reddit) or 7.3% (ToxicChat). When texts are cut, some leave the queue and some join it. The share of these
+changes that leave the queue is counted at the same risk share.
 
 | Threshold | In the code | Calibration |
 | --- | --- | --- |
