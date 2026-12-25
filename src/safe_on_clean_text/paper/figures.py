@@ -182,7 +182,6 @@ def plot_words_kept(
             for quantity, label, bottom, limits, ticks, step in rows:
                 position = (left / TEXT_WIDTH, bottom / height, panel_width / TEXT_WIDTH, panel_height / height)
                 ax = fig.add_axes(position, xlim=(110, 15), ylim=limits, xticks=[100, 75, 50, 25], yticks=ticks)
-                ax.xaxis.set_minor_locator(MultipleLocator(5))
                 ax.yaxis.set_minor_locator(MultipleLocator(step))
                 ax.grid(which="major", **MAJOR_GRID)
                 ax.grid(which="minor", alpha=0.5, **MINOR_GRID)
@@ -194,7 +193,7 @@ def plot_words_kept(
                     ax.axhline(0.9, color=INK, linestyle=(0, (1, 1.6)), linewidth=1.0, zorder=1.5)
                 for index, model in enumerate(models):
                     part = points[(points["model"] == model) & (points["quantity"] == quantity)]
-                    look, x = model_line(family, index), part["words_kept"] + 4.6 * (1.5 - index)
+                    look, x = model_line(family, index), part["words_kept"] + 1.4 * (1.5 - index)
                     ax.vlines(x, part["low"], part["high"], color=look["color"], linewidth=0.8, alpha=0.8, zorder=2)
                     ax.plot(x, part["value"], zorder=3, **look)
             for index, model in enumerate(models):
