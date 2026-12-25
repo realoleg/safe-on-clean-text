@@ -6,16 +6,18 @@ import pytest
 from conftest import REPO
 
 from safe_on_clean_text.config import load_config
+from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.evaluation.answers import (
+    answer_shares,
+    answers_of,
     auroc_by_resplit,
     decide,
     model_table,
     paired_change,
     queue_per_1000,
     resplit_metrics,
-    subgroup_replicates,
 )
-from safe_on_clean_text.evaluation.resplits import make_replicates
+from safe_on_clean_text.evaluation.resplits import make_replicates, pool_frames
 from safe_on_clean_text.evaluation.strict_thresholds import leaving_share
 
 RULE = load_config(str(REPO / "configs/toxicchat.yaml"))["decision_rule"]
@@ -81,10 +83,25 @@ def test_a_missing_model_is_an_error():
         decide(table({model: (0.35, 0.02) for model in RULE["models"][:3]}), RULE)
 
 
+def test_the_answer_is_the_set():
+    sets = np.array([[False, True], [True, False], [True, True], [False, False]])
+    answers = pd.DataFrame(answers_of(sets))
+    assert answers.idxmax(axis="columns").tolist() == ["only_risk", "only_safe", "both", "empty"]
+    assert (answers.sum(axis="columns") == 1).all()
+
+
 def test_queue_counts_sets_with_the_risk_label_and_no_empty_sets():
-    risk = pd.DataFrame({"only_risk": [0.5], "both": [0.2], "empty": [0.3]})
-    safe = pd.DataFrame({"only_risk": [0.1], "both": [0.0], "empty": [0.4]})
-    assert queue_per_1000(risk, safe, 0.1).item() == pytest.approx(1000 * (0.1 * 0.7 + 0.9 * 0.1))
+    assert queue_per_1000(0.7, 0.1, 0.1) == pytest.approx(1000 * (0.1 * 0.7 + 0.9 * 0.1))
+    # 40 calibration texts put both thresholds at 0. Of the two risk texts one gets both labels and one an empty set.
+    calibration = pd.DataFrame({"label": [1] * 20 + [0] * 20, "score_1": 0.0, "score_0": 0.0})
+    test = pd.DataFrame({"label": [1, 1, 0, 0], "score_1": [0.0, 1.0, 0.0, 1.0], "score_0": [0.0, 1.0, 1.0, 0.0]})
+    frame = pd.concat([calibration, test], ignore_index=True)
+    replicate = [(np.arange(40), np.arange(40, 44))]
+    members = {name: (frame["label"] == label).to_numpy() for name, label in [("risk", 1), ("safe", 0)]}
+    shares = answer_shares({"clean": frame}, replicate, members, [0.1])
+    risk, safe = shares["risk"].iloc[0], shares["safe"].iloc[0]
+    assert (risk["both"], risk["empty"], risk["both_or_empty"]) == (0.5, 0.5, 1.0)
+    assert (safe["only_risk"], safe["only_safe"]) == (0.5, 0.5)
 
 
 def test_change_is_taken_within_each_resplit():
@@ -154,13 +171,30 @@ def test_seeds_are_averaged_within_a_resplit(example):
     np.testing.assert_allclose(tables[2], (tables[0] + tables[1]) / 2)
 
 
-def test_subgroup_keeps_the_calibration_texts(example):
-    pool, _ = example
-    replicates = make_replicates(pool, 3, seed=0)
-    members = pool["mark"].to_numpy() == 1
-    for (calibration, test), (same, part) in zip(replicates, subgroup_replicates(replicates, members)):
-        assert np.array_equal(calibration, same)
-        assert set(part) == set(test) & set(np.flatnonzero(members))
+def test_subgroup_uses_the_thresholds_of_all_risk_texts(example):
+    pool, predictions = example
+    ((calibration, test),) = replicates = make_replicates(pool, 1, seed=0)
+    marked = resplit_metrics(predictions, pool, replicates, CONDITIONS, subgroup="mark", **SETTINGS)["risk_mark"]
+    frames = pool_frames(predictions, pool, CONDITIONS)
+    sets = predict_sets(frames["clean"].iloc[calibration], frames["head_25"].iloc[test], 0.1)
+    row = marked[(marked["condition"] == "head_25") & (marked["method"] == "M1")].iloc[0]
+    assert row["sensitivity"] == pytest.approx(sets[pool["mark"].to_numpy()[test] == 1, 1].mean())
+
+
+def test_a_class_without_test_texts_is_an_error(example):
+    pool, predictions = example
+    with pytest.raises(AssertionError, match="no test text"):
+        resplit_metrics(
+            predictions, pool.assign(mark=0), make_replicates(pool, 1, 0), CONDITIONS, subgroup="mark", **SETTINGS
+        )
+
+
+@pytest.mark.parametrize("column", ["id", "label"])
+def test_predictions_that_do_not_fit_the_pool_are_an_error(example, column):
+    pool, predictions = example
+    other = pool.assign(**{column: pool[column].to_numpy()[::-1]})
+    with pytest.raises(AssertionError, match=column):
+        pool_frames(predictions, other, CONDITIONS)
 
 
 def test_auroc_allows_infinite_scores():

@@ -48,7 +48,6 @@ share of 10% (Reddit) or 7.3% (ToxicChat).
 | --- | --- | --- |
 | whole texts | M1 | one threshold per class, from whole texts |
 | same cut | M3 | one threshold per class, from texts cut in the same way as the test texts |
-| | M0 | one threshold for both classes, from whole texts; only in `report` |
 
 Every value is the median over 1,000 random splits of the pool into calibration and test, with the 2.5-97.5% range.
 Texts of one post, one author or one message template always stay on the same side. The rule for ToxicChat was fixed
@@ -88,7 +87,6 @@ they can name settings and commits that no longer exist. The first study is at t
 | Command | What it does |
 | --- | --- |
 | `prepare` | downloads the datasets at pinned versions and writes splits and cut texts, < 1 min |
-| `report <predictions.csv.gz> --output-dir <folder>` | conformal metrics of one predictions file |
 | `answers --config <config> --output-dir <folder>` | answers, sensitivity, queue and AUROC of all stored runs of a dataset |
 | `prompts --output-dir <folder>` | the warning, "Can't tell" and repeated answers on Dreaddit |
 

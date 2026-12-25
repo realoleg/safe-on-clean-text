@@ -12,17 +12,15 @@ from scipy.stats import rankdata
 from sklearn.metrics import roc_auc_score
 
 from safe_on_clean_text.config import all_conditions
+from safe_on_clean_text.conformal.methods import predict_sets
 from safe_on_clean_text.conformal.scores import RISK_CLASS
 from safe_on_clean_text.evaluation.aggregation import aggregate
-from safe_on_clean_text.evaluation.resplits import available_conditions, load_pool, make_replicates, pool_frames
-from safe_on_clean_text.evaluation.runs import evaluate_run
+from safe_on_clean_text.evaluation.resplits import Replicates, available_conditions, load_resplits, pool_frames
 
-# One threshold per class, calibrated on whole texts (M1) or on texts cut the same way as the test texts (M3).
+# Thresholds from whole texts (M1) or from texts cut the same way as the test texts (M3).
 METHODS = ["M1", "M3"]
-# The answer to a text is its prediction set; names of the indicators in conformal/metrics.py.
-ANSWERS = {"only_risk": "flag", "only_safe": "dismiss", "both": "full", "empty": "empty"}
 CLASSES = {RISK_CLASS: "risk", 1 - RISK_CLASS: "safe"}
-RUN_KEYS = ["seed", "replicate", "condition", "method", "alpha"]
+KEYS = ["replicate", "condition", "method", "alpha"]
 COLUMNS = ["model", "condition", "method", "alpha", "class", "metric", "median", "q025", "q975"]
 CHANGE_COLUMNS = ["change", "change_q025", "change_q975"]
 # Shares are multiples of 1 / n. This only absorbs float error, so that exactly 20 points count as 20.
@@ -30,29 +28,53 @@ FLOAT_ERROR = 1e-9
 
 logger = logging.getLogger(__name__)
 
-Replicates = list[tuple[np.ndarray, np.ndarray]]
 
-
-def class_shares(long: pd.DataFrame, label: int) -> pd.DataFrame:
+def answers_of(sets: np.ndarray) -> dict[str, np.ndarray]:
     """
-    Per row of `evaluate_run`: shares of the four answers among the test texts of one class. both_or_empty is only for
-    the second reading of the decision rule.
+    The four answers, one boolean per text: the answer to a text is its prediction set.
     """
 
-    shares = pd.DataFrame({answer: long[f"{indicator}_{label}"] for answer, indicator in ANSWERS.items()})
-    shares["both_or_empty"] = shares["both"] + shares["empty"]
-    if label == RISK_CLASS:
-        shares["sensitivity"] = shares["only_risk"] + shares["both"]
-    return shares
+    risk, safe = sets[:, RISK_CLASS], sets[:, 1 - RISK_CLASS]
+    return {"only_risk": risk & ~safe, "only_safe": safe & ~risk, "both": risk & safe, "empty": ~risk & ~safe}
 
 
-def queue_per_1000(risk: pd.DataFrame, safe: pd.DataFrame, risk_share: float) -> pd.Series:
+def queue_per_1000(risk: Any, safe: Any, risk_share: float) -> Any:
     """
-    Texts per 1,000 whose set contains the risk label, at the given share of risk texts. Empty sets are not in the queue.
+    Texts in the queue per 1,000 at the given share of risk texts, from the shares of risk and of other texts in it.
     """
 
-    in_queue = [shares["only_risk"] + shares["both"] for shares in (risk, safe)]
-    return 1000 * (risk_share * in_queue[0] + (1 - risk_share) * in_queue[1])
+    return 1000 * (risk_share * risk + (1 - risk_share) * safe)
+
+
+def answer_shares(
+    frames: dict[str, pd.DataFrame], replicates: Replicates, members: dict[str, np.ndarray], alphas: list[float]
+) -> dict[str, pd.DataFrame]:
+    """
+    Shares of the four answers among the test texts of every class, one row per (resplit, condition, method, alpha).
+    members: class -> boolean, in pool order. both_or_empty is only for the second reading of the decision rule.
+    """
+
+    # Only the columns the sets need: rows are taken from these frames thousands of times.
+    frames = {condition: frame[["label", "score_0", "score_1"]] for condition, frame in frames.items()}
+    rows: dict[str, list[tuple]] = {name: [] for name in members}
+    for replicate, (calibration, test) in enumerate(replicates):
+        in_class = {name: member[test] for name, member in members.items()}
+        assert all(member.any() for member in in_class.values()), "a class has no test text"
+        for condition, frame in frames.items():
+            test_rows = frame.iloc[test]
+            for method in METHODS:
+                calibration_rows = (frames["clean"] if method == "M1" else frame).iloc[calibration]
+                for alpha in alphas:
+                    answers = answers_of(predict_sets(calibration_rows, test_rows, alpha))
+                    for name, member in in_class.items():
+                        shares = [answer[member].mean() for answer in answers.values()]
+                        rows[name].append((replicate, condition, method, alpha, *shares))
+    out = {}
+    for name in members:
+        table = pd.DataFrame(rows[name], columns=[*KEYS, "only_risk", "only_safe", "both", "empty"])
+        table["both_or_empty"] = table["both"] + table["empty"]
+        out[name] = table
+    return out
 
 
 def auroc_by_resplit(frames: dict[str, pd.DataFrame], replicates: Replicates) -> pd.DataFrame:
@@ -68,14 +90,6 @@ def auroc_by_resplit(frames: dict[str, pd.DataFrame], replicates: Replicates) ->
     return pd.DataFrame(rows, columns=["replicate", "condition", "auroc"])
 
 
-def subgroup_replicates(replicates: Replicates, members: np.ndarray) -> Replicates:
-    """
-    The same calibration texts, so the same thresholds; only the test texts in `members` (boolean, pool order).
-    """
-
-    return [(calibration, test[members[test]]) for calibration, test in replicates]
-
-
 def resplit_metrics(
     predictions: pd.DataFrame,
     pool: pd.DataFrame,
@@ -86,48 +100,47 @@ def resplit_metrics(
     subgroup: str | None = None,
 ) -> dict[str, pd.DataFrame]:
     """
-    Metrics of one run for every (resplit, condition, method, alpha), by class: "risk", "safe" and "all" (queue and AUROC). With
-    a subgroup column of the pool also the risk texts with (risk_<name>) and without it (risk_no_<name>).
+    Metrics of one run for every (resplit, condition, method, alpha), by class: "risk", "safe" and "all" (queue and
+    AUROC). With a subgroup column of the pool also the risk texts with it (risk_<name>) and without (risk_no_<name>).
     """
 
-    keys = ["replicate", "condition", "method", "alpha"]
-    long = evaluate_run(predictions, pool, replicates, conditions, METHODS, alphas)
-    shares = {name: class_shares(long, label) for label, name in CLASSES.items()}
     frames = pool_frames(predictions, pool, available_conditions(predictions, conditions))
-    overall = long[keys].merge(auroc_by_resplit(frames, replicates), on=["replicate", "condition"], how="left")
-    overall["queue_per_1000"] = queue_per_1000(shares["risk"], shares["safe"], risk_share)
-    out = {name: pd.concat([long[keys], frame], axis=1) for name, frame in shares.items()} | {"all": overall}
-
+    members = {name: pool["label"].to_numpy() == label for label, name in CLASSES.items()}
     if subgroup:
-        is_risk, has_it = pool["label"].to_numpy() == RISK_CLASS, pool[subgroup].to_numpy() == 1
-        for name, members in [(f"risk_{subgroup}", is_risk & has_it), (f"risk_no_{subgroup}", is_risk & ~has_it)]:
-            part = evaluate_run(
-                predictions, pool, subgroup_replicates(replicates, members), conditions, METHODS, alphas
-            )
-            out[name] = pd.concat([part[keys], class_shares(part, RISK_CLASS)], axis=1)
-    return out
+        marked = pool[subgroup].to_numpy() == 1
+        members[f"risk_{subgroup}"] = members["risk"] & marked
+        members[f"risk_no_{subgroup}"] = members["risk"] & ~marked
+    shares = answer_shares(frames, replicates, members, alphas)
+    in_queue = {name: table["only_risk"] + table["both"] for name, table in shares.items()}
+    for name in shares.keys() - {"safe"}:
+        shares[name]["sensitivity"] = in_queue[name]
+    overall = shares["risk"][KEYS].merge(auroc_by_resplit(frames, replicates), on=["replicate", "condition"])
+    overall["queue_per_1000"] = queue_per_1000(in_queue["risk"], in_queue["safe"], risk_share)
+    return {"risk": shares.pop("risk"), "safe": shares.pop("safe"), "all": overall} | shares
 
 
 def paired_change(metrics: pd.DataFrame) -> pd.DataFrame:
     """
-    Every metric minus its value on `clean` in the same resplit (and seed, method, alpha).
+    Every metric minus its value on `clean` in the same resplit (and seed, method, alpha, if the table has them).
     """
 
-    keys = [key for key in RUN_KEYS if key != "condition"]
-    names = [column for column in metrics.columns if column not in RUN_KEYS]
-    clean = metrics[metrics["condition"] == "clean"].set_index(keys)[names]
+    keys = [key for key in ("seed", *KEYS) if key in metrics]
+    within = [key for key in keys if key != "condition"]
+    names = [column for column in metrics if column not in keys]
+    clean = metrics[metrics["condition"] == "clean"].set_index(within)[names]
     assert clean.index.is_unique
-    values = metrics.set_index(keys)[names]
+    values = metrics.set_index(within)[names]
     changes = values.to_numpy() - clean.loc[values.index].to_numpy()
-    return pd.concat([metrics[RUN_KEYS].reset_index(drop=True), pd.DataFrame(changes, columns=names)], axis=1)
+    return pd.concat([metrics[keys].reset_index(drop=True), pd.DataFrame(changes, columns=names)], axis=1)
 
 
 def summary_table(metrics: pd.DataFrame) -> pd.DataFrame:
     """
-    Median and 2.5-97.5% over resplits of every metric and of its paired change; seeds are averaged within a resplit first.
+    Median and 2.5-97.5% over resplits of every metric and of its paired change; seeds are averaged within a resplit
+    first.
     """
 
-    keys = ["condition", "method", "alpha"]
+    keys = [key for key in ("condition", "method", "alpha") if key in metrics]
     values, changes = (
         aggregate(frame, keys).set_index([*keys, "metric"]) for frame in (metrics, paired_change(metrics))
     )
@@ -152,9 +165,9 @@ def model_table(by_seed: dict[str, dict[str, pd.DataFrame]], conditions: list[st
 
 def decide(table: pd.DataFrame, rule: dict[str, Any], both: str = "both") -> dict[str, Any]:
     """
-    The decision rule of docs/decision_rule.md on the tidy table (thresholds from whole texts, M1). A model meets it if, on risk texts, the share of "only
-    safe" rises by at least min_only_safe_rise and the share of `both` by at most max_both_rise. The finding
-    replicates if at least min_models of rule["models"] meet it.
+    The decision rule of docs/decision_rule.md on the tidy table (thresholds from whole texts, M1). A model meets it if,
+    on risk texts, the share of "only safe" rises by at least min_only_safe_rise and the share of `both` by at most
+    max_both_rise. The finding replicates if at least min_models of rule["models"] meet it.
     """
 
     rows = table[
@@ -195,28 +208,28 @@ def stored_run_metrics(path: Path, **settings: Any) -> dict[str, pd.DataFrame]:
     return resplit_metrics(pd.read_csv(path), **settings)
 
 
-def answers_table(config: dict, models: list[str], n_replicates: int | None = None) -> pd.DataFrame:
+def answers_table(config: dict, models: list[str] | None = None, n_replicates: int | None = None) -> pd.DataFrame:
     """
-    The tidy table for stored runs of one dataset: one row per (model, condition, method, alpha, class, metric). Runs are
-    independent, so they are evaluated in parallel processes.
+    The tidy table for stored runs of one dataset (default: all): one row per (model, condition, method, alpha, class,
+    metric). Runs are independent, so they are evaluated in parallel processes.
     """
 
-    evaluation = config["evaluation"]
-    pool = load_pool(config)
-    replicates = make_replicates(pool, int(n_replicates or evaluation["n_replicates"]), int(config["seed"]))
-    conditions = all_conditions(config)
+    evaluation, conditions = config["evaluation"], all_conditions(config)
+    runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
+    models = models or sorted(path.name for path in runs_dir.iterdir() if path.is_dir())
     paths = {model: run_paths(config, model) for model in models}
+    pool, replicates = load_resplits(config, n_replicates)
     one_run = partial(
         stored_run_metrics,
         pool=pool,
         replicates=replicates,
         conditions=conditions,
-        alphas=[float(alpha) for alpha in config["conformal"]["alpha_values"]],
-        risk_share=float(evaluation["queue_risk_share"]),
+        alphas=config["conformal"]["alpha_values"],
+        risk_share=evaluation["queue_risk_share"],
         subgroup=evaluation.get("subgroup_column"),
     )
     tables = []
-    with ProcessPoolExecutor(max_workers=int(evaluation["workers"])) as executor:
+    with ProcessPoolExecutor(max_workers=evaluation["workers"]) as executor:
         runs = executor.map(one_run, [path for model in models for path in paths[model]])
         for model in models:
             by_seed = {path.parent.name: next(runs) for path in paths[model]}

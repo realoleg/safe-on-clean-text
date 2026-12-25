@@ -8,7 +8,7 @@ def test_primary_aggregation_averages_seeds_per_replicate_then_takes_quantiles(r
     frame = pd.DataFrame(
         [(seed, replicate, rng.random()) for seed in ["a", "b", "c"] for replicate in range(40)],
         columns=["seed", "replicate", "c1"],
-    ).assign(method="M0")
+    ).assign(method="M1")
     out = aggregate(frame, ["method"]).iloc[0]
     per_replicate = frame.groupby("replicate")["c1"].mean()
     assert out["median"] == per_replicate.median()

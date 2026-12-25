@@ -74,7 +74,6 @@ encoders:
 conformal:
   # Scores s_y = log p_other - log p_y (same sets as LAC 1 - p_y).
   alpha_values: [0.1, 0.05, 0.2]   # 0.10 main
-  prevalence_grid: [0.05, 0.10, 0.20, 0.35, 0.52]
 
 evaluation:
   # Resplits of calibration ∪ test: rows with the same group_column go to one side, each side with probability 1/2.

@@ -6,9 +6,8 @@ import numpy as np
 import pandas as pd
 
 from safe_on_clean_text.conformal.methods import predict_sets
-from safe_on_clean_text.conformal.metrics import triage_frame
 from safe_on_clean_text.conformal.scores import RISK_CLASS
-from safe_on_clean_text.evaluation.answers import ANSWERS, CLASSES, FLOAT_ERROR, run_paths
+from safe_on_clean_text.evaluation.answers import CLASSES, FLOAT_ERROR, answers_of, run_paths
 from safe_on_clean_text.evaluation.resplits import load_pool, pool_frames
 
 RATERS = ["rater_a", "rater_b", "rater_c"]
@@ -117,10 +116,9 @@ def answers_without_own_post(
     for example_id, condition in zip(labels["id"], labels["condition"]):
         k = position[example_id]
         test = frames[condition].iloc[[k]]
-        sets, _ = predict_sets(frames["clean"][group != group[k]], test, "M1", alpha)
-        rows.append(triage_frame(sets, test["label"].to_numpy()))
-    indicators = pd.concat(rows, ignore_index=True)
-    return pd.DataFrame({CHOICE_OF_ANSWER[answer]: indicators[name] for answer, name in ANSWERS.items()})
+        answers = answers_of(predict_sets(frames["clean"][group != group[k]], test, alpha))
+        rows.append({CHOICE_OF_ANSWER[answer]: float(chosen.item()) for answer, chosen in answers.items()})
+    return pd.DataFrame(rows)
 
 
 def answer_shares(who: str, answers: pd.DataFrame, labels: pd.DataFrame, texts: dict[str, pd.Series]) -> list[dict]:

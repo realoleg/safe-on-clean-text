@@ -36,29 +36,12 @@ def prepare(config_paths: list[str]) -> None:
         write_manifest(config)
 
 
-def report(args: argparse.Namespace) -> None:
-    from safe_on_clean_text.reliability import reliability_report
-
-    table = reliability_report(args.predictions, args.output_dir, args.config, args.methods, args.n_replicates)
-    main_alpha = 0.1 if 0.1 in set(table["alpha"]) else table["alpha"].min()
-    view = table[table["alpha"] == main_alpha].pivot_table(
-        index=["condition", "method"], columns="metric", values="value", sort=False
-    )
-    print(
-        f"alpha = {main_alpha}; medians over resplits (c1_below_band = share of resplits below the c1 reference band):"
-    )
-    print(view.round(4).to_string())
-
-
 def answers(args: argparse.Namespace) -> None:
     from safe_on_clean_text.evaluation.answers import answers_table, decide
     from safe_on_clean_text.provenance import commit_hash, save_json, timestamp
 
-    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s")
     config = load_config(args.config)
-    runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
-    models = args.models or sorted(path.name for path in runs_dir.iterdir() if path.is_dir())
-    table = answers_table(config, models, args.n_replicates)
+    table = answers_table(config, args.models, args.n_replicates)
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(output_dir / "answers.csv", index=False)
@@ -70,17 +53,16 @@ def answers(args: argparse.Namespace) -> None:
         "created_at": timestamp(),
     }
     rule = config.get("decision_rule")
-    if rule and set(rule["models"]) <= set(models):
+    if rule and set(rule["models"]) <= set(table["model"]):
         decision = {"rule": decide(table, rule), "empty_counts_as_both": decide(table, rule, both="both_or_empty")}
         save_json({**meta, **decision}, output_dir / "decision.json")
         logger.info("the finding replicates: %s", decision["rule"]["replicates"])
-    logger.info("%d rows for %d models in %s", len(table), len(models), output_dir)
+    logger.info("%d rows for %d models in %s", len(table), table["model"].nunique(), output_dir)
 
 
 def prompts(args: argparse.Namespace) -> None:
     from safe_on_clean_text.evaluation.prompts import prompt_tables
 
-    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s")
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, table in prompt_tables(load_config(args.config), args.n_replicates).items():
@@ -91,9 +73,7 @@ def prompts(args: argparse.Namespace) -> None:
 def paper(args: argparse.Namespace) -> None:
     from safe_on_clean_text.paper.build import build
 
-    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s")
-    logging.getLogger("fontTools").setLevel(logging.WARNING)  # a line per table of every embedded font
-    build(args.config, args.check, args.n_replicates)
+    build(args.config, args.check)
 
 
 def train(args: argparse.Namespace) -> None:
@@ -130,20 +110,6 @@ def parser() -> argparse.ArgumentParser:
     prepare_parser = commands.add_parser("prepare", help="Download and split the datasets; build the degraded texts.")
     prepare_parser.add_argument("--config", help="Only this dataset config (default: all three).")
 
-    report_parser = commands.add_parser("report", help="Reliability report of one predictions file.")
-    report_parser.add_argument("predictions", help="Predictions CSV(.gz) in the run-folder format.")
-    report_parser.add_argument(
-        "--output-dir", required=True, help="Folder for long.parquet, summary.csv and report.csv."
-    )
-    with_config(report_parser)
-    report_parser.add_argument(
-        "--methods",
-        nargs="+",
-        choices=["M0", "M1", "M3"],
-        help="Conformal methods (default: all).",
-    )
-    report_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the config).")
-
     answers_parser = commands.add_parser(
         "answers", help="Answers, sensitivity, queue and AUROC of stored runs; the decision rule if the config has one."
     )
@@ -164,7 +130,6 @@ def parser() -> argparse.ArgumentParser:
     )
     paper_parser.add_argument("--config", default=PAPER, help=f"Paper config (default {PAPER}).")
     paper_parser.add_argument("--check", action="store_true", help="Rebuild and compare with the committed files.")
-    paper_parser.add_argument("--n-replicates", type=int, help="Grouped resplits (default from the dataset configs).")
 
     train_parser = commands.add_parser("train", help="Train the TF-IDF baseline or the encoders.")
     # encoder-run (one unguarded run, the child process of `encoders`) is left out of the listing.
@@ -206,11 +171,11 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     load_dotenv()
+    logging.basicConfig(format="[%(asctime)s] %(message)s")
+    logging.getLogger("safe_on_clean_text").setLevel(logging.INFO)
     args = parser().parse_args(argv)
     if args.command == "prepare":
         prepare([args.config] if args.config else [DREADDIT, SDCNL, TOXICCHAT])
-    elif args.command == "report":
-        report(args)
     elif args.command == "answers":
         answers(args)
     elif args.command == "prompts":

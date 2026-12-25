@@ -7,6 +7,9 @@ import pandas as pd
 
 from safe_on_clean_text.conformal.scores import score_frame
 
+# (calibration positions, test positions) in the pool, for every resplit.
+Replicates = list[tuple[np.ndarray, np.ndarray]]
+
 
 def load_pool(config: dict) -> pd.DataFrame:
     """
@@ -17,15 +20,24 @@ def load_pool(config: dict) -> pd.DataFrame:
     return pd.read_csv(Path(config["paths"]["manifests_dir"]) / f"{config['data']['name']}_pool.csv")
 
 
-def make_replicates(pool: pd.DataFrame, n_replicates: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:
+def make_replicates(pool: pd.DataFrame, n_replicates: int, seed: int) -> Replicates:
     """
-    (calibration positions, test positions) in the pool for every resplit. Every group goes to calibration or test with
-    probability 1/2, independently of its size, its labels, the other groups and the other resplits.
+    Every group goes to calibration or test with probability 1/2, independently of its size, its labels, the other
+    groups and the other resplits.
     """
 
     names, group = np.unique(pool["group"].to_numpy(), return_inverse=True)
     in_calibration = np.random.default_rng(seed).random((n_replicates, len(names))) < 0.5
     return [(np.flatnonzero(side[group]), np.flatnonzero(~side[group])) for side in in_calibration]
+
+
+def load_resplits(config: dict, n_replicates: int | None = None) -> tuple[pd.DataFrame, Replicates]:
+    """
+    The pool of a dataset and its resplits (default number: evaluation.n_replicates).
+    """
+
+    pool = load_pool(config)
+    return pool, make_replicates(pool, n_replicates or config["evaluation"]["n_replicates"], config["seed"])
 
 
 def available_conditions(predictions: pd.DataFrame, conditions: list[str]) -> list[str]:
@@ -39,7 +51,7 @@ def available_conditions(predictions: pd.DataFrame, conditions: list[str]) -> li
 
 def pool_frames(predictions: pd.DataFrame, pool: pd.DataFrame, conditions: list[str]) -> dict[str, pd.DataFrame]:
     """
-    Evaluation frame of the pool (same rows and order) for every condition.
+    Predictions with scores for every condition, checked to have the rows, order and labels of the pool.
     """
 
     frames = {}
@@ -48,6 +60,7 @@ def pool_frames(predictions: pd.DataFrame, pool: pd.DataFrame, conditions: list[
         frame = pd.concat(
             [score_frame(rows[rows["split"] == name]) for name in pool["split"].unique()], ignore_index=True
         )
-        assert np.array_equal(frame["id"].to_numpy(), pool["id"].to_numpy())
+        for column in ("id", "label"):
+            assert np.array_equal(frame[column].to_numpy(), pool[column].to_numpy()), f"{condition}: {column}"
         frames[condition] = frame
     return frames

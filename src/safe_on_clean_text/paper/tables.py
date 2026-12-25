@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from safe_on_clean_text.evaluation.answers import run_paths
+from safe_on_clean_text.evaluation.prompts import UNSURE_TO_QUEUE
 from safe_on_clean_text.models.llm.confidence import METHOD as CONFIDENCE
 
 MAIN_PROMPTS = ["P1", "template", ""]
@@ -116,7 +117,7 @@ def remedies(
     cut = paper["cut"]
     warned = select(answers, dataset=["dreaddit"], prompt=["P1cut"], text=[cut], threshold=["whole_90"])
     joined = unsure_remedy.assign(threshold=threshold_keys(unsure_remedy)).rename(columns=RENAMED)
-    joined = joined[joined["rule"].str.endswith("can't tell to queue") & (joined["text"] == cut)]
+    joined = joined[joined["rule"].str.endswith(UNSURE_TO_QUEUE) & (joined["text"] == cut)]
     by_threshold = thresholds[(thresholds["dataset"] == "dreaddit") & (thresholds["text"] == cut)]
     parts = [
         by_threshold.assign(case=by_threshold["threshold"].replace("whole_90", "nothing")),

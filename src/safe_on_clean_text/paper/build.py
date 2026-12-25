@@ -39,21 +39,22 @@ TOLERANCE = 1e-9
 logger = logging.getLogger(__name__)
 
 
-def compute(paper: dict[str, Any], configs: dict[str, dict], n_replicates: int | None) -> dict[str, Any]:
+def compute(paper: dict[str, Any], configs: dict[str, dict]) -> dict[str, Any]:
     """
     Every analysis of the paper from stored predictions, the human labels and the manifests.
     """
 
-    alpha, llms = float(paper["alpha"]), paper["llms"]
-    main_runs = {model: f"{model}_{CONFIDENCE}_P1" for model in llms}
+    alpha = paper["alpha"]
+    main_runs = {model: f"{model}_{CONFIDENCE}_P1" for model in paper["llms"]}
     other_runs = {"dreaddit": {model: model for model in paper["trained"]}, "toxicchat": paper["moderators"]}
-    alphas = [float(level) for level in paper["threshold_alphas"]]
-    with ProcessPoolExecutor(max_workers=int(paper["workers"])) as executor:
+    with ProcessPoolExecutor(max_workers=paper["workers"]) as executor:
         thresholds = {
-            name: executor.submit(threshold_table, configs[name], main_runs, paper["cut"], alphas, alpha, n_replicates)
+            name: executor.submit(
+                threshold_table, configs[name], main_runs, paper["cut"], paper["threshold_alphas"], alpha
+            )
             for name in ("dreaddit", "toxicchat")
         }
-        prompts = executor.submit(prompt_tables, configs["dreaddit"], n_replicates)
+        prompts = executor.submit(prompt_tables, configs["dreaddit"])
         people = {
             name: executor.submit(
                 people_tables,
@@ -61,7 +62,7 @@ def compute(paper: dict[str, Any], configs: dict[str, dict], n_replicates: int |
                 Path(path),
                 main_runs | other_runs[name],
                 alpha,
-                int(paper["bootstrap_draws"]),
+                paper["bootstrap_draws"],
             )
             for name, path in paper["human_labels"].items()
         }
@@ -71,11 +72,7 @@ def compute(paper: dict[str, Any], configs: dict[str, dict], n_replicates: int |
             "people": {name: future.result() for name, future in people.items()},
         }
     logger.info("thresholds, prompts and human labels done")
-    out["answers"] = {}
-    for name, config in configs.items():
-        runs_dir = Path(config["paths"]["runs_dir"]) / name
-        models = sorted(path.name for path in runs_dir.iterdir() if path.is_dir())
-        out["answers"][name] = answers_table(config, models, n_replicates)
+    out["answers"] = {name: answers_table(config) for name, config in configs.items()}
     return out
 
 
@@ -84,7 +81,7 @@ def paper_tables(paper: dict[str, Any], configs: dict[str, dict], results: dict[
     Every table of the paper, by file name, with keys instead of the names a reader sees.
     """
 
-    alpha = float(paper["alpha"])
+    alpha = paper["alpha"]
     answers = tables.tidy_answers(results["answers"])
     thresholds = tables.thresholds_tidy(results["thresholds"])
     prompts, people, toxicchat = results["prompts"], results["people"], configs["toxicchat"]
@@ -229,7 +226,7 @@ def differences(new_dir: Path, old_dir: Path) -> list[str]:
     return sorted((new ^ old) | changed)
 
 
-def build(config_path: str, check: bool = False, n_replicates: int | None = None) -> None:
+def build(config_path: str, check: bool = False) -> None:
     """
     Everything the paper shows -> output_dir of the paper config. check: build in a temporary folder and compare with the
     committed files instead.
@@ -238,7 +235,7 @@ def build(config_path: str, check: bool = False, n_replicates: int | None = None
     paper = load_config(config_path)
     configs = {name: load_config(path) for name, path in paper["datasets"].items()}
     output_dir = Path(paper["output_dir"])
-    results = compute(paper, configs, n_replicates)
+    results = compute(paper, configs)
     if not check:
         write(output_dir, paper, configs, results)
         logger.info("paper outputs in %s", output_dir)
