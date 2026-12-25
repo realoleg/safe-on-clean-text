@@ -26,7 +26,7 @@ uv sync
 uv run safe-on-clean-text paper
 ```
 
-This takes about 6 minutes on a MacBook Air M2 and writes every number, table and figure to `results/paper/` from the
+This takes about 5 minutes on a MacBook Air M2 and writes every number, table and figure to `results/paper/` from the
 stored predictions, the human labels and the manifests. `git status` should stay clean. `paper --check` builds in a
 temporary folder and compares with the committed files. Numbers may differ in the last digits on other processors, which
 the check allows; figure files are identical on Apple silicon only.
