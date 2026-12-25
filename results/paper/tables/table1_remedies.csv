@@ -1,0 +1,25 @@
+case,who,missed_per_100,queue_per_1000
+nothing,Qwen3-4B,50,173
+nothing,Gemma 4 E4B,46,171
+nothing,GPT-4.1 mini,51,162
+nothing,DeepSeek V4 Pro,64,83
+warning in the prompt,Qwen3-4B,49,171
+warning in the prompt,Gemma 4 E4B,45,172
+warning in the prompt,GPT-4.1 mini,51,162
+warning in the prompt,DeepSeek V4 Pro,59,101
+can't tell joins the queue,Qwen3-4B,48,516
+can't tell joins the queue,Gemma 4 E4B,23,728
+can't tell joins the queue,GPT-4.1 mini,25,763
+can't tell joins the queue,DeepSeek V4 Pro,56,329
+"whole texts, 97%",Qwen3-4B,24,408
+"whole texts, 97%",Gemma 4 E4B,28,290
+"whole texts, 97%",GPT-4.1 mini,33,276
+"whole texts, 97%",DeepSeek V4 Pro,40,196
+"whole texts, 99%",Qwen3-4B,9,623
+"whole texts, 99%",Gemma 4 E4B,15,460
+"whole texts, 99%",GPT-4.1 mini,21,368
+"whole texts, 99%",DeepSeek V4 Pro,30,299
+"same cut, 90%",Qwen3-4B,10,603
+"same cut, 90%",Gemma 4 E4B,10,568
+"same cut, 90%",GPT-4.1 mini,10,556
+"same cut, 90%",DeepSeek V4 Pro,10,604

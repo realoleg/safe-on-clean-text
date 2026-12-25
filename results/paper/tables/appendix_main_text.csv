@@ -1,0 +1,111 @@
+shown_in,dataset,who,case,quantity,value,low,high
+Figure 1,Dreaddit,rater A,cut text,no or only safe of 100,17.0,10.893566114059931,25.548004767601125
+Figure 1,Dreaddit,rater B,cut text,no or only safe of 100,8.0,4.109346148438061,14.998107700948731
+Figure 1,Dreaddit,rater C,cut text,no or only safe of 100,18.0,11.70022549894635,26.667358386300727
+Figure 1,Dreaddit,Qwen3-4B,cut text,no or only safe of 100,49.0,39.421998930441134,58.65198806597284
+Figure 1,Dreaddit,Gemma 4 E4B,cut text,no or only safe of 100,49.0,39.421998930441134,58.65198806597284
+Figure 1,Dreaddit,GPT-4.1 mini,cut text,no or only safe of 100,56.99999999999999,47.21538954921231,66.26670147588987
+Figure 1,Dreaddit,DeepSeek V4 Pro,cut text,no or only safe of 100,69.0,59.37394428051057,77.22030278762395
+Figure 1,ToxicChat,rater A,cut text,no or only safe of 100,51.0,41.34801193402717,60.57800106955887
+Figure 1,ToxicChat,rater B,cut text,no or only safe of 100,12.0,6.999406437019489,19.812099426711423
+Figure 1,ToxicChat,rater C,cut text,no or only safe of 100,14.000000000000002,8.526343659939133,22.13718821096384
+Figure 1,ToxicChat,Qwen3-4B,cut text,no or only safe of 100,56.00000000000001,46.22810465167698,65.3279733698392
+Figure 1,ToxicChat,Gemma 4 E4B,cut text,no or only safe of 100,57.99999999999999,48.20648670304296,67.20161732564526
+Figure 1,ToxicChat,GPT-4.1 mini,cut text,no or only safe of 100,62.0,52.20975529551107,70.90240074752127
+Figure 1,ToxicChat,DeepSeek V4 Pro,cut text,no or only safe of 100,66.0,56.27772885472463,74.53847920265184
+Figure 2,Dreaddit,Qwen3-4B,whole text,missed risk texts of 100,9.523809523809534,5.614598930481285,14.435765716451222
+Figure 2,Dreaddit,Qwen3-4B,cut text,missed risk texts of 100,50.13021628110439,42.52784018755496,57.971739130434784
+Figure 2,Dreaddit,Qwen3-4B,whole text,"queue per 1,000",424.52223641701573,375.3674629014086,488.3889509918045
+Figure 2,Dreaddit,Qwen3-4B,cut text,"queue per 1,000",173.36982595700022,133.5333347090275,221.26185710150392
+Figure 2,Dreaddit,Qwen3-4B,"cut text, threshold from the same cut",missed risk texts of 100,9.72044614947427,5.865888594164459,14.402903225806451
+Figure 2,Dreaddit,Qwen3-4B,"cut text, threshold from the same cut","queue per 1,000",602.996931179094,548.7791042363218,649.3624042219082
+Figure 2,Dreaddit,Gemma 4 E4B,whole text,missed risk texts of 100,9.627649039413754,5.834392014519052,14.555385652083764
+Figure 2,Dreaddit,Gemma 4 E4B,cut text,missed risk texts of 100,45.8795089707271,40.64045339543442,53.65884532263044
+Figure 2,Dreaddit,Gemma 4 E4B,whole text,"queue per 1,000",346.5082770892559,290.7084514061651,392.7496139569601
+Figure 2,Dreaddit,Gemma 4 E4B,cut text,"queue per 1,000",171.38550189705873,131.44595524663126,203.84624037280565
+Figure 2,Dreaddit,Gemma 4 E4B,"cut text, threshold from the same cut",missed risk texts of 100,9.72972972972972,5.614263734950553,14.137000587955317
+Figure 2,Dreaddit,Gemma 4 E4B,"cut text, threshold from the same cut","queue per 1,000",567.7275099355767,504.96325513326724,629.2514794204127
+Figure 2,Dreaddit,GPT-4.1 mini,whole text,missed risk texts of 100,9.570153159393513,5.833002645502649,14.400054347826075
+Figure 2,Dreaddit,GPT-4.1 mini,cut text,missed risk texts of 100,50.68681837050455,44.47511950678321,56.547267989446084
+Figure 2,Dreaddit,GPT-4.1 mini,whole text,"queue per 1,000",373.0688753964759,334.39209422768323,415.9310154149994
+Figure 2,Dreaddit,GPT-4.1 mini,cut text,"queue per 1,000",162.05701375146282,126.98093783640186,192.11806409597622
+Figure 2,Dreaddit,GPT-4.1 mini,"cut text, threshold from the same cut",missed risk texts of 100,9.655282719961011,5.929454410261171,14.28571428571428
+Figure 2,Dreaddit,GPT-4.1 mini,"cut text, threshold from the same cut","queue per 1,000",556.2177254924032,489.4931533907125,622.8778007345991
+Figure 2,Dreaddit,DeepSeek V4 Pro,whole text,missed risk texts of 100,9.77636181909045,5.768979057591627,14.139513710368457
+Figure 2,Dreaddit,DeepSeek V4 Pro,cut text,missed risk texts of 100,64.30448729003552,59.73950686994165,68.30647583898377
+Figure 2,Dreaddit,DeepSeek V4 Pro,whole text,"queue per 1,000",317.38468092926894,279.69003795066413,365.5408778164398
+Figure 2,Dreaddit,DeepSeek V4 Pro,cut text,"queue per 1,000",83.23529226867495,67.39793140935335,101.08464914778288
+Figure 2,Dreaddit,DeepSeek V4 Pro,"cut text, threshold from the same cut",missed risk texts of 100,9.668859741610781,5.914253678495552,14.137875716431624
+Figure 2,Dreaddit,DeepSeek V4 Pro,"cut text, threshold from the same cut","queue per 1,000",603.8995097963657,534.3925268173489,659.542469458777
+Figure 2,ToxicChat,Qwen3-4B,whole text,missed risk texts of 100,9.545454545454547,4.330549052989996,17.39535152636448
+Figure 2,ToxicChat,Qwen3-4B,cut text,missed risk texts of 100,44.06434641000481,33.00697684192831,56.52283706631533
+Figure 2,ToxicChat,Qwen3-4B,whole text,"queue per 1,000",399.9291427119788,278.8185318601167,482.0923251682086
+Figure 2,ToxicChat,Qwen3-4B,cut text,"queue per 1,000",202.63221621840407,135.8488096203764,260.3788282291414
+Figure 2,ToxicChat,Qwen3-4B,"cut text, threshold from the same cut",missed risk texts of 100,9.677419354838712,4.081401791485828,19.21074127016541
+Figure 2,ToxicChat,Qwen3-4B,"cut text, threshold from the same cut","queue per 1,000",753.0791326305529,665.2568257772967,847.4846398503338
+Figure 2,ToxicChat,Gemma 4 E4B,whole text,missed risk texts of 100,9.322033898305083,3.703703703703709,17.08884701284199
+Figure 2,ToxicChat,Gemma 4 E4B,cut text,missed risk texts of 100,53.53982300884957,39.08924611973392,64.56892708539728
+Figure 2,ToxicChat,Gemma 4 E4B,whole text,"queue per 1,000",212.9389955340453,176.21325152368638,267.2362309134898
+Figure 2,ToxicChat,Gemma 4 E4B,cut text,"queue per 1,000",104.36439240868458,73.37427795375689,154.53013441824464
+Figure 2,ToxicChat,Gemma 4 E4B,"cut text, threshold from the same cut",missed risk texts of 100,9.630992589605281,3.0288028802880285,19.999999999999996
+Figure 2,ToxicChat,Gemma 4 E4B,"cut text, threshold from the same cut","queue per 1,000",710.7855287276707,567.0636062018777,833.2410342594053
+Figure 2,ToxicChat,GPT-4.1 mini,whole text,missed risk texts of 100,9.348692243429092,4.369821963687648,17.324546388223215
+Figure 2,ToxicChat,GPT-4.1 mini,cut text,missed risk texts of 100,53.74739207189857,44.94238381001021,63.78102151293588
+Figure 2,ToxicChat,GPT-4.1 mini,whole text,"queue per 1,000",221.17056469107746,168.6576551198223,281.67902451606943
+Figure 2,ToxicChat,GPT-4.1 mini,cut text,"queue per 1,000",118.085667170074,67.55400169124277,164.89300275200662
+Figure 2,ToxicChat,GPT-4.1 mini,"cut text, threshold from the same cut",missed risk texts of 100,9.577653204229842,4.045533133773748,18.78261284864363
+Figure 2,ToxicChat,GPT-4.1 mini,"cut text, threshold from the same cut","queue per 1,000",818.1309016413768,728.3838479298805,873.8954355717757
+Figure 2,ToxicChat,DeepSeek V4 Pro,whole text,missed risk texts of 100,9.49720670391062,4.181538724276324,19.566283034953113
+Figure 2,ToxicChat,DeepSeek V4 Pro,cut text,missed risk texts of 100,54.20340580197887,40.85089051279618,70.71022727272727
+Figure 2,ToxicChat,DeepSeek V4 Pro,whole text,"queue per 1,000",191.03349522714043,125.29678840307642,239.99598139991414
+Figure 2,ToxicChat,DeepSeek V4 Pro,cut text,"queue per 1,000",73.93879577437411,45.12703272145072,105.75040460795705
+Figure 2,ToxicChat,DeepSeek V4 Pro,"cut text, threshold from the same cut",missed risk texts of 100,9.638848786848598,4.165239726027403,17.88229525733983
+Figure 2,ToxicChat,DeepSeek V4 Pro,"cut text, threshold from the same cut","queue per 1,000",672.3326129295519,575.9398177317374,788.2041250342002
+Table 1,Dreaddit,Qwen3-4B,nothing,missed risk texts of 100,50.13021628110439,42.52784018755496,57.971739130434784
+Table 1,Dreaddit,Qwen3-4B,nothing,"queue per 1,000",173.36982595700022,133.5333347090275,221.2618571015039
+Table 1,Dreaddit,Gemma 4 E4B,nothing,missed risk texts of 100,45.8795089707271,40.64045339543442,53.658845322630434
+Table 1,Dreaddit,Gemma 4 E4B,nothing,"queue per 1,000",171.38550189705873,131.44595524663126,203.84624037280565
+Table 1,Dreaddit,GPT-4.1 mini,nothing,missed risk texts of 100,50.68681837050455,44.47511950678322,56.547267989446084
+Table 1,Dreaddit,GPT-4.1 mini,nothing,"queue per 1,000",162.05701375146282,126.98093783640186,192.11806409597622
+Table 1,Dreaddit,DeepSeek V4 Pro,nothing,missed risk texts of 100,64.30448729003552,59.73950686994165,68.30647583898377
+Table 1,Dreaddit,DeepSeek V4 Pro,nothing,"queue per 1,000",83.23529226867495,67.39793140935335,101.08464914778288
+Table 1,Dreaddit,Qwen3-4B,warning in the prompt,missed risk texts of 100,48.58611825192802,43.340474886998514,58.69163711583924
+Table 1,Dreaddit,Qwen3-4B,warning in the prompt,"queue per 1,000",170.65261709179265,133.28993780662,203.17385255148167
+Table 1,Dreaddit,Gemma 4 E4B,warning in the prompt,missed risk texts of 100,44.86236802413273,40.0,49.735484544695076
+Table 1,Dreaddit,Gemma 4 E4B,warning in the prompt,"queue per 1,000",172.4498195179601,142.38711795950567,202.58404919004593
+Table 1,Dreaddit,GPT-4.1 mini,warning in the prompt,missed risk texts of 100,50.73683601602384,45.360683905132106,57.898757309941516
+Table 1,Dreaddit,GPT-4.1 mini,warning in the prompt,"queue per 1,000",162.45681106876143,122.94900687480599,194.69077835371223
+Table 1,Dreaddit,DeepSeek V4 Pro,warning in the prompt,missed risk texts of 100,59.49364584487316,52.95270045469669,64.85157412666346
+Table 1,Dreaddit,DeepSeek V4 Pro,warning in the prompt,"queue per 1,000",100.51980358078858,75.46325190403036,127.13452268692869
+Table 1,Dreaddit,Qwen3-4B,can't tell joins the queue,missed risk texts of 100,47.95779347161208,41.11155976003692,53.192347288949904
+Table 1,Dreaddit,Qwen3-4B,can't tell joins the queue,"queue per 1,000",515.5772322447597,471.20475505187585,556.8563770263673
+Table 1,Dreaddit,Gemma 4 E4B,can't tell joins the queue,missed risk texts of 100,23.12058222100568,18.108962794744997,29.066902173913046
+Table 1,Dreaddit,Gemma 4 E4B,can't tell joins the queue,"queue per 1,000",728.4187223307711,692.0207850717135,767.5292149242209
+Table 1,Dreaddit,GPT-4.1 mini,can't tell joins the queue,missed risk texts of 100,25.13158259231558,21.122376433495095,29.621025905210484
+Table 1,Dreaddit,GPT-4.1 mini,can't tell joins the queue,"queue per 1,000",762.7329439627081,734.7747526578223,795.2289994775622
+Table 1,Dreaddit,DeepSeek V4 Pro,can't tell joins the queue,missed risk texts of 100,55.94131070384368,49.721357772507304,61.38949275362319
+Table 1,Dreaddit,DeepSeek V4 Pro,can't tell joins the queue,"queue per 1,000",328.70875226497634,292.7591703818276,361.9220079286206
+Table 1,Dreaddit,Qwen3-4B,"whole texts, 97%",missed risk texts of 100,23.56164383561644,16.625170377101316,31.91675245939144
+Table 1,Dreaddit,Qwen3-4B,"whole texts, 97%","queue per 1,000",407.6865541150253,323.35625444860085,489.04608895920313
+Table 1,Dreaddit,Gemma 4 E4B,"whole texts, 97%",missed risk texts of 100,28.272251308900522,21.4889337622016,35.87776369055563
+Table 1,Dreaddit,Gemma 4 E4B,"whole texts, 97%","queue per 1,000",289.67626910447575,234.74790286111266,350.780339727248
+Table 1,Dreaddit,GPT-4.1 mini,"whole texts, 97%",missed risk texts of 100,33.074873274428484,24.473105841526888,40.346660887358155
+Table 1,Dreaddit,GPT-4.1 mini,"whole texts, 97%","queue per 1,000",276.10009739059046,228.59442805435555,324.9957888256746
+Table 1,Dreaddit,DeepSeek V4 Pro,"whole texts, 97%",missed risk texts of 100,40.45263932904382,31.93544675220068,50.80689471818505
+Table 1,Dreaddit,DeepSeek V4 Pro,"whole texts, 97%","queue per 1,000",196.17331540252565,141.32012367427131,261.50104747972637
+Table 1,Dreaddit,Qwen3-4B,"whole texts, 99%",missed risk texts of 100,8.531372549019611,4.918032786885251,17.35566127277357
+Table 1,Dreaddit,Qwen3-4B,"whole texts, 99%","queue per 1,000",622.5302887375997,483.28956215884625,702.5903051628334
+Table 1,Dreaddit,Gemma 4 E4B,"whole texts, 99%",missed risk texts of 100,14.965100082945993,7.086079253680245,22.858490566037737
+Table 1,Dreaddit,Gemma 4 E4B,"whole texts, 99%","queue per 1,000",459.5013330743847,353.1720484466869,611.6034997904717
+Table 1,Dreaddit,GPT-4.1 mini,"whole texts, 99%",missed risk texts of 100,21.270718232044196,11.559106013940667,27.049421407907424
+Table 1,Dreaddit,GPT-4.1 mini,"whole texts, 99%","queue per 1,000",368.20647413395426,308.4597838366971,514.1041551033466
+Table 1,Dreaddit,DeepSeek V4 Pro,"whole texts, 99%",missed risk texts of 100,29.681070751591175,13.27654790729852,34.483223347894786
+Table 1,Dreaddit,DeepSeek V4 Pro,"whole texts, 99%","queue per 1,000",299.406465503888,245.37984288701523,514.8633237191544
+Table 1,Dreaddit,Qwen3-4B,"same cut, 90%",missed risk texts of 100,9.720446149474283,5.865888594164459,14.402903225806451
+Table 1,Dreaddit,Qwen3-4B,"same cut, 90%","queue per 1,000",602.996931179094,548.7791042363218,649.3624042219082
+Table 1,Dreaddit,Gemma 4 E4B,"same cut, 90%",missed risk texts of 100,9.72972972972973,5.614263734950553,14.137000587955317
+Table 1,Dreaddit,Gemma 4 E4B,"same cut, 90%","queue per 1,000",567.7275099355767,504.96325513326724,629.2514794204127
+Table 1,Dreaddit,GPT-4.1 mini,"same cut, 90%",missed risk texts of 100,9.655282719961,5.929454410261181,14.28571428571429
+Table 1,Dreaddit,GPT-4.1 mini,"same cut, 90%","queue per 1,000",556.2177254924032,489.4931533907125,622.8778007345993
+Table 1,Dreaddit,DeepSeek V4 Pro,"same cut, 90%",missed risk texts of 100,9.668859741610781,5.914253678495562,14.137875716431624
+Table 1,Dreaddit,DeepSeek V4 Pro,"same cut, 90%","queue per 1,000",603.8995097963657,534.3925268173489,659.542469458777

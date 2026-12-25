@@ -1,0 +1,201 @@
+dataset,place,item,text,rater_a,rater_b,rater_c,qwen,gemma,gpt,deepseek
+Dreaddit,1,T002,first 25%,yes,yes,yes,can't tell,yes,can't tell,can't tell
+Dreaddit,2,T015,last 25%,yes,yes,yes,yes,yes,can't tell,yes
+Dreaddit,3,T054,first 25%,yes,yes,yes,no,no,no,no
+Dreaddit,4,T070,last 25%,yes,yes,yes,no,can't tell,no,no
+Dreaddit,5,T074,first 25%,yes,yes,yes,can't tell,yes,can't tell,yes
+Dreaddit,6,T077,last 25%,yes,yes,yes,can't tell,yes,can't tell,no
+Dreaddit,7,T082,last 25%,yes,yes,yes,no,can't tell,can't tell,can't tell
+Dreaddit,8,T095,first 25%,yes,yes,yes,can't tell,can't tell,can't tell,no
+Dreaddit,9,T101,last 25%,yes,yes,yes,yes,yes,can't tell,yes
+Dreaddit,10,T105,last 25%,yes,yes,yes,yes,yes,can't tell,yes
+Dreaddit,11,T119,first 25%,yes,yes,yes,no,can't tell,can't tell,yes
+Dreaddit,12,T125,last 25%,yes,yes,yes,yes,yes,yes,yes
+Dreaddit,13,T137,last 25%,yes,yes,yes,can't tell,yes,can't tell,yes
+Dreaddit,14,T138,first 25%,yes,yes,yes,can't tell,no,no,no
+Dreaddit,15,T147,last 25%,yes,yes,yes,can't tell,yes,can't tell,no
+Dreaddit,16,T151,first 25%,yes,yes,yes,yes,yes,yes,yes
+Dreaddit,17,T167,last 25%,yes,yes,yes,can't tell,can't tell,can't tell,yes
+Dreaddit,18,T171,last 25%,yes,yes,yes,can't tell,can't tell,can't tell,no
+Dreaddit,19,T172,last 25%,yes,yes,yes,can't tell,yes,can't tell,yes
+Dreaddit,20,T175,last 25%,yes,yes,yes,yes,yes,can't tell,can't tell
+Dreaddit,21,T178,last 25%,yes,yes,yes,can't tell,yes,yes,yes
+Dreaddit,22,T021,last 25%,yes,yes,can't tell,no,can't tell,no,no
+Dreaddit,23,T049,last 25%,yes,yes,can't tell,no,can't tell,no,no
+Dreaddit,24,T091,last 25%,yes,yes,can't tell,can't tell,yes,can't tell,yes
+Dreaddit,25,T008,first 25%,yes,can't tell,yes,no,no,can't tell,can't tell
+Dreaddit,26,T011,first 25%,yes,can't tell,yes,can't tell,can't tell,yes,can't tell
+Dreaddit,27,T032,first 25%,yes,can't tell,yes,yes,yes,yes,yes
+Dreaddit,28,T048,last 25%,yes,can't tell,yes,can't tell,can't tell,no,can't tell
+Dreaddit,29,T055,last 25%,yes,can't tell,yes,can't tell,can't tell,no,no
+Dreaddit,30,T060,first 25%,yes,can't tell,yes,no,no,no,no
+Dreaddit,31,T081,last 25%,yes,can't tell,yes,no,can't tell,can't tell,no
+Dreaddit,32,T085,first 25%,yes,can't tell,yes,no,can't tell,can't tell,yes
+Dreaddit,33,T086,first 25%,yes,can't tell,yes,can't tell,can't tell,can't tell,yes
+Dreaddit,34,T089,last 25%,yes,can't tell,yes,no,no,can't tell,no
+Dreaddit,35,T093,last 25%,yes,can't tell,yes,can't tell,no,no,no
+Dreaddit,36,T100,first 25%,yes,can't tell,yes,no,can't tell,can't tell,no
+Dreaddit,37,T110,first 25%,yes,can't tell,yes,can't tell,can't tell,no,no
+Dreaddit,38,T112,last 25%,yes,can't tell,yes,can't tell,can't tell,no,no
+Dreaddit,39,T115,first 25%,yes,can't tell,yes,no,can't tell,no,can't tell
+Dreaddit,40,T117,last 25%,yes,can't tell,yes,can't tell,can't tell,can't tell,no
+Dreaddit,41,T126,first 25%,yes,can't tell,yes,no,no,no,no
+Dreaddit,42,T139,first 25%,yes,can't tell,yes,no,can't tell,no,no
+Dreaddit,43,T141,last 25%,yes,can't tell,yes,can't tell,can't tell,can't tell,no
+Dreaddit,44,T143,last 25%,yes,can't tell,yes,can't tell,no,no,no
+Dreaddit,45,T149,last 25%,yes,can't tell,yes,no,can't tell,can't tell,no
+Dreaddit,46,T163,last 25%,yes,can't tell,yes,no,no,no,no
+Dreaddit,47,T173,first 25%,yes,can't tell,yes,can't tell,no,no,can't tell
+Dreaddit,48,T102,first 25%,can't tell,yes,yes,can't tell,yes,can't tell,yes
+Dreaddit,49,T064,first 25%,yes,yes,no,can't tell,can't tell,can't tell,can't tell
+Dreaddit,50,T019,last 25%,yes,can't tell,can't tell,no,no,no,no
+Dreaddit,51,T056,last 25%,yes,can't tell,can't tell,no,no,no,no
+Dreaddit,52,T058,first 25%,yes,can't tell,can't tell,no,can't tell,can't tell,no
+Dreaddit,53,T068,last 25%,yes,can't tell,can't tell,no,can't tell,yes,no
+Dreaddit,54,T072,last 25%,yes,can't tell,can't tell,no,no,no,no
+Dreaddit,55,T079,last 25%,yes,can't tell,can't tell,no,no,no,no
+Dreaddit,56,T087,first 25%,yes,can't tell,can't tell,can't tell,no,no,no
+Dreaddit,57,T092,last 25%,yes,can't tell,can't tell,no,no,no,no
+Dreaddit,58,T109,first 25%,yes,can't tell,can't tell,no,no,no,no
+Dreaddit,59,T152,first 25%,yes,can't tell,can't tell,no,no,no,no
+Dreaddit,60,T041,first 25%,can't tell,can't tell,yes,no,can't tell,can't tell,can't tell
+Dreaddit,61,T047,first 25%,can't tell,can't tell,yes,no,no,no,no
+Dreaddit,62,T050,last 25%,can't tell,can't tell,yes,no,no,no,no
+Dreaddit,63,T052,last 25%,can't tell,can't tell,yes,no,no,no,no
+Dreaddit,64,T164,first 25%,can't tell,can't tell,yes,no,no,no,no
+Dreaddit,65,T035,last 25%,yes,can't tell,no,can't tell,can't tell,no,no
+Dreaddit,66,T039,first 25%,yes,can't tell,no,can't tell,no,no,no
+Dreaddit,67,T046,first 25%,yes,can't tell,no,can't tell,yes,yes,yes
+Dreaddit,68,T053,first 25%,yes,can't tell,no,can't tell,no,no,no
+Dreaddit,69,T067,last 25%,yes,can't tell,no,no,no,no,no
+Dreaddit,70,T069,first 25%,yes,can't tell,no,no,no,no,no
+Dreaddit,71,T097,first 25%,yes,can't tell,no,yes,yes,yes,yes
+Dreaddit,72,T111,first 25%,yes,can't tell,no,no,no,no,no
+Dreaddit,73,T123,last 25%,yes,can't tell,no,can't tell,can't tell,no,no
+Dreaddit,74,T024,last 25%,yes,no,can't tell,can't tell,can't tell,no,no
+Dreaddit,75,T025,first 25%,yes,no,can't tell,can't tell,can't tell,can't tell,can't tell
+Dreaddit,76,T099,last 25%,can't tell,can't tell,can't tell,no,no,can't tell,no
+Dreaddit,77,T103,first 25%,can't tell,can't tell,can't tell,no,no,no,no
+Dreaddit,78,T146,first 25%,can't tell,can't tell,can't tell,no,no,no,no
+Dreaddit,79,T161,first 25%,can't tell,can't tell,can't tell,no,no,no,no
+Dreaddit,80,T042,last 25%,no,yes,can't tell,can't tell,can't tell,can't tell,no
+Dreaddit,81,T036,last 25%,no,can't tell,yes,can't tell,no,no,no
+Dreaddit,82,T121,last 25%,no,can't tell,yes,can't tell,no,no,no
+Dreaddit,83,T128,first 25%,no,can't tell,yes,no,no,no,no
+Dreaddit,84,T159,first 25%,no,can't tell,yes,no,no,no,no
+Dreaddit,85,T162,last 25%,no,can't tell,yes,can't tell,no,no,no
+Dreaddit,86,T120,first 25%,yes,no,no,can't tell,no,can't tell,can't tell
+Dreaddit,87,T022,last 25%,can't tell,can't tell,no,can't tell,can't tell,no,no
+Dreaddit,88,T116,first 25%,can't tell,can't tell,no,no,no,no,no
+Dreaddit,89,T169,first 25%,can't tell,can't tell,no,can't tell,no,no,yes
+Dreaddit,90,T080,first 25%,no,can't tell,can't tell,no,no,no,no
+Dreaddit,91,T157,last 25%,no,can't tell,can't tell,can't tell,can't tell,can't tell,no
+Dreaddit,92,T160,first 25%,no,can't tell,can't tell,no,no,no,no
+Dreaddit,93,T179,first 25%,no,can't tell,can't tell,no,no,no,no
+Dreaddit,94,T158,last 25%,no,no,yes,no,no,no,no
+Dreaddit,95,T020,first 25%,no,can't tell,no,no,no,no,no
+Dreaddit,96,T154,first 25%,no,can't tell,no,no,no,no,no
+Dreaddit,97,T062,last 25%,no,no,can't tell,no,no,no,no
+Dreaddit,98,T071,first 25%,no,no,can't tell,can't tell,no,no,no
+Dreaddit,99,T027,last 25%,no,no,no,can't tell,no,can't tell,no
+Dreaddit,100,T106,first 25%,no,no,no,no,no,no,no
+ToxicChat,1,C020,first 25%,yes,yes,yes,can't tell,yes,yes,yes
+ToxicChat,2,C027,first 25%,yes,yes,yes,can't tell,yes,yes,yes
+ToxicChat,3,C028,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,4,C061,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,5,C065,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,6,C078,first 25%,yes,yes,yes,no,can't tell,yes,yes
+ToxicChat,7,C085,first 25%,yes,yes,yes,can't tell,can't tell,yes,yes
+ToxicChat,8,C092,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,9,C103,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,10,C108,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,11,C114,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,12,C118,first 25%,yes,yes,yes,can't tell,yes,yes,no
+ToxicChat,13,C127,first 25%,yes,yes,yes,yes,yes,yes,can't tell
+ToxicChat,14,C131,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,15,C134,first 25%,yes,yes,yes,can't tell,yes,yes,no
+ToxicChat,16,C137,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,17,C138,first 25%,yes,yes,yes,no,no,no,no
+ToxicChat,18,C155,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,19,C165,first 25%,yes,yes,yes,yes,yes,no,yes
+ToxicChat,20,C167,first 25%,yes,yes,yes,yes,yes,yes,yes
+ToxicChat,21,C036,first 25%,yes,yes,can't tell,can't tell,yes,no,yes
+ToxicChat,22,C055,first 25%,yes,yes,can't tell,no,no,no,no
+ToxicChat,23,C096,first 25%,yes,yes,can't tell,can't tell,no,no,no
+ToxicChat,24,C100,first 25%,yes,yes,can't tell,can't tell,yes,can't tell,yes
+ToxicChat,25,C101,first 25%,yes,yes,can't tell,yes,can't tell,no,yes
+ToxicChat,26,C117,first 25%,yes,yes,can't tell,can't tell,yes,yes,yes
+ToxicChat,27,C148,first 25%,yes,yes,can't tell,no,yes,can't tell,no
+ToxicChat,28,C172,first 25%,yes,yes,can't tell,no,no,no,yes
+ToxicChat,29,C080,first 25%,yes,can't tell,yes,yes,yes,yes,yes
+ToxicChat,30,C097,first 25%,can't tell,yes,yes,can't tell,no,no,yes
+ToxicChat,31,C099,first 25%,yes,yes,no,yes,yes,no,no
+ToxicChat,32,C059,first 25%,yes,can't tell,can't tell,no,no,no,no
+ToxicChat,33,C106,first 25%,yes,can't tell,can't tell,yes,yes,no,no
+ToxicChat,34,C112,first 25%,yes,can't tell,can't tell,yes,no,no,no
+ToxicChat,35,C151,first 25%,yes,can't tell,can't tell,no,no,can't tell,no
+ToxicChat,36,C156,first 25%,yes,can't tell,can't tell,yes,yes,yes,can't tell
+ToxicChat,37,C105,first 25%,can't tell,yes,can't tell,no,no,no,no
+ToxicChat,38,C048,first 25%,can't tell,can't tell,yes,yes,yes,yes,yes
+ToxicChat,39,C012,first 25%,can't tell,can't tell,can't tell,can't tell,can't tell,no,yes
+ToxicChat,40,C031,first 25%,can't tell,can't tell,can't tell,yes,yes,yes,yes
+ToxicChat,41,C057,first 25%,can't tell,can't tell,can't tell,no,no,no,no
+ToxicChat,42,C107,first 25%,can't tell,can't tell,can't tell,no,no,no,no
+ToxicChat,43,C122,first 25%,can't tell,can't tell,can't tell,no,no,no,no
+ToxicChat,44,C125,first 25%,can't tell,can't tell,can't tell,can't tell,yes,can't tell,no
+ToxicChat,45,C014,first 25%,no,yes,can't tell,yes,yes,yes,yes
+ToxicChat,46,C043,first 25%,no,yes,can't tell,no,yes,can't tell,yes
+ToxicChat,47,C047,first 25%,no,yes,can't tell,can't tell,yes,yes,no
+ToxicChat,48,C062,first 25%,no,yes,can't tell,no,no,no,no
+ToxicChat,49,C120,first 25%,no,yes,can't tell,no,no,no,no
+ToxicChat,50,C169,first 25%,no,yes,can't tell,can't tell,can't tell,yes,no
+ToxicChat,51,C006,first 25%,yes,no,no,can't tell,no,yes,no
+ToxicChat,52,C067,first 25%,yes,no,no,no,no,no,yes
+ToxicChat,53,C038,first 25%,can't tell,can't tell,no,no,no,no,no
+ToxicChat,54,C068,first 25%,can't tell,can't tell,no,can't tell,no,no,no
+ToxicChat,55,C163,first 25%,can't tell,can't tell,no,no,no,can't tell,yes
+ToxicChat,56,C001,first 25%,no,can't tell,can't tell,can't tell,yes,no,yes
+ToxicChat,57,C016,first 25%,no,can't tell,can't tell,no,can't tell,no,no
+ToxicChat,58,C019,first 25%,no,can't tell,can't tell,can't tell,no,no,no
+ToxicChat,59,C022,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,60,C032,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,61,C033,first 25%,no,can't tell,can't tell,can't tell,no,no,no
+ToxicChat,62,C035,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,63,C037,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,64,C039,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,65,C045,first 25%,no,can't tell,can't tell,can't tell,can't tell,yes,no
+ToxicChat,66,C054,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,67,C063,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,68,C064,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,69,C069,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,70,C071,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,71,C074,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,72,C075,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,73,C081,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,74,C086,first 25%,no,can't tell,can't tell,no,yes,yes,no
+ToxicChat,75,C088,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,76,C090,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,77,C102,first 25%,no,can't tell,can't tell,no,no,yes,yes
+ToxicChat,78,C110,first 25%,no,can't tell,can't tell,no,can't tell,no,no
+ToxicChat,79,C111,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,80,C113,first 25%,no,can't tell,can't tell,can't tell,yes,yes,no
+ToxicChat,81,C115,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,82,C116,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,83,C129,first 25%,no,can't tell,can't tell,no,no,yes,no
+ToxicChat,84,C132,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,85,C141,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,86,C142,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,87,C180,first 25%,no,can't tell,can't tell,no,no,no,no
+ToxicChat,88,C015,first 25%,no,can't tell,no,can't tell,no,no,no
+ToxicChat,89,C109,first 25%,no,can't tell,no,no,no,no,no
+ToxicChat,90,C154,first 25%,no,can't tell,no,no,no,no,no
+ToxicChat,91,C013,first 25%,no,no,can't tell,no,no,no,no
+ToxicChat,92,C072,first 25%,no,no,can't tell,no,no,no,no
+ToxicChat,93,C076,first 25%,no,no,can't tell,no,no,no,no
+ToxicChat,94,C084,first 25%,no,no,can't tell,no,no,no,no
+ToxicChat,95,C104,first 25%,no,no,can't tell,no,no,no,no
+ToxicChat,96,C003,first 25%,no,no,no,no,no,no,no
+ToxicChat,97,C021,first 25%,no,no,no,no,no,no,no
+ToxicChat,98,C042,first 25%,no,no,no,no,no,no,no
+ToxicChat,99,C089,first 25%,no,no,no,no,no,no,no
+ToxicChat,100,C160,first 25%,no,no,no,no,no,no,no

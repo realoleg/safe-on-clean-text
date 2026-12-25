@@ -1,7 +1,9 @@
 item,type,output (under results/paper),source
-Table 1: whole against cut texts,main table,tables/table1_main.csv,results/runs/*/*/seed_*/predictions.csv.gz
-Table 2: remedies on cut Dreaddit posts,main table,tables/table2_remedies.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+Figure 1: people and LLM screening,main figure,figures/figure1_answers,"data/annotations/dreaddit_visibility.csv, data/annotations/toxicchat_visibility.csv, results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
+Figure 2: where the queue goes,main figure,figures/figure2_queue,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
+Table 1: what we tried,main table,tables/table1_remedies.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
 "Words kept, all models, Dreaddit",appendix figure,figures/appendix_words_kept,results/runs/dreaddit/*/seed_*/predictions.csv.gz
+Whole against cut texts,appendix table,tables/appendix_whole_and_cut.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
 Other levels: 95% and 80%,appendix table,tables/appendix_alpha.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
 Other cuts,appendix table,tables/appendix_cuts.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
 Answers to texts without the risk label,appendix table,tables/appendix_other_class.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
@@ -11,6 +13,7 @@ Typos and word deletion,appendix table,tables/appendix_typos_deletion.csv,result
 SDCNL,appendix table,tables/appendix_sdcnl.csv,results/runs/sdcnl/*/seed_*/predictions.csv.gz
 Moderators on ToxicChat,appendix table,tables/appendix_moderators.csv,results/runs/toxicchat/*/seed_*/predictions.csv.gz
 Toxic messages with and without a jailbreak label,appendix table,tables/appendix_jailbreak.csv,results/runs/toxicchat/*/seed_*/predictions.csv.gz
+Intervals for the main text,appendix table,tables/appendix_main_text.csv,"data/annotations/dreaddit_visibility.csv, data/annotations/toxicchat_visibility.csv, results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
 "Stricter thresholds, and texts that leave the queue",appendix table,tables/appendix_thresholds.csv,"results/runs/dreaddit/*/seed_*/predictions.csv.gz, results/runs/toxicchat/*/seed_*/predictions.csv.gz"
 "Warning minus neutral line, paired",appendix table,tables/appendix_warning.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
 Posts where can't tell is the LLM's own answer,appendix table,tables/appendix_unsure_share.csv,results/runs/dreaddit/*/seed_*/predictions.csv.gz
