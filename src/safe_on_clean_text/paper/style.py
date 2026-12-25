@@ -5,40 +5,41 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib import font_manager
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-BACKGROUND = "#ffffff"
-EC_DAY = ["#02692b", "#dd8e00", "#723f93", "#db5683", "#4e88cb"]
-LIGHT_GREY = "#D9D9D9"
-INK = "#4A4A4A"
-GREY = "#8A8A8A"
-GRID = LIGHT_GREY
-# The three answers have the same colours in every figure.
-ANSWER_COLORS = {"yes": EC_DAY[0], "cant_tell": LIGHT_GREY, "no": EC_DAY[1]}
-ANSWER_LABELS = {"yes": "risk", "cant_tell": "can't tell", "no": "no risk"}
-# An arrow or line that carries the message, and one beside it.
-STRONG, LIGHT = EC_DAY[1], "#B4B4B4"
-# Figures are drawn at their printed size and saved at exactly that size, so the font sizes below are the printed sizes.
-# Text width of acl.sty: A4 with 2.5 cm margins. Text is Computer Modern (cmr10 + mathtext "cm");
-# cmr10 has the TeX OT1 layout, so plain strings must avoid < > { } _ | \ " and non-ASCII characters: use mathtext.
+# Printed sizes of acl.sty: A4 with 2.5 cm margins and 0.6 cm between the columns. Figures are drawn and saved at these
+# sizes and never scaled, so the font sizes below are the printed ones.
 CM_PER_INCH = 2.54
 TEXT_WIDTH = 16.0 / CM_PER_INCH
 COLUMN_WIDTH = 7.7 / CM_PER_INCH
 TEXT_SIZE = 9
 SMALL_SIZE = 8
 
-# Colour, line style and marker of every model. Encoders and TF-IDF: solid lines, filled markers. LLMs: dashed, open.
-# The marker shape tells the models apart in grey print.
+# A free Times clone with the letter widths of the Times in the paper. It comes with matplotlib.
+FONT = "STIXGeneral"
+
+INK = "#4A4A4A"
+GREY = "#7F7A7E"
+GRID = "#E9E6E8"
+# The three answers have the same colours in every figure, and nothing else has them.
+ANSWER_COLORS = {"yes": "#CF7188", "cant_tell": "#D8C3EA", "no": "#145786"}
+ANSWER_LABELS = {"yes": "risk", "cant_tell": "can\u2019t tell", "no": "no risk"}
+# An arrow or line that carries the message, and one beside it.
+STRONG, LIGHT = "#8560AC", "#B4AEB3"
+
+# Colour of the family, line style and marker of every model. Colour never tells two models apart.
+LLM, TRAINED = "#8560AC", "#3A9EC8"
 MODEL_STYLES = {
-    "tfidf_logreg": (EC_DAY[2], "-", "s"),
-    "distilbert": (EC_DAY[0], "-", "^"),
-    "roberta": (EC_DAY[1], "-", "o"),
-    "mentalroberta": (EC_DAY[3], "-", "D"),
-    "qwen": (EC_DAY[1], "--", "o"),
-    "gemma": (EC_DAY[2], "--", "s"),
-    "gpt": (EC_DAY[0], "--", "^"),
-    "deepseek": (EC_DAY[4], "--", "D"),
+    "qwen": (LLM, "-", "o"),
+    "gemma": (LLM, "--", "s"),
+    "gpt": (LLM, "-.", "^"),
+    "deepseek": (LLM, ":", "D"),
+    "tfidf_logreg": (TRAINED, "-", "o"),
+    "distilbert": (TRAINED, "--", "s"),
+    "roberta": (TRAINED, "-.", "^"),
+    "mentalroberta": (TRAINED, ":", "D"),
 }
 
 
@@ -48,56 +49,59 @@ def model_line(model: str) -> dict:
     """
 
     color, line, marker = MODEL_STYLES[model]
-    face = color if line == "-" else BACKGROUND
-    return {"color": color, "linestyle": line, "marker": marker, "markersize": 3.5, "markerfacecolor": face}
+    return {"color": color, "linestyle": line, "marker": marker, "markersize": 4, "markerfacecolor": "w"}
+
+
+def require_font() -> None:
+    """
+    Stop if the font is not there: matplotlib would only warn and draw with another one.
+    """
+
+    try:
+        font_manager.findfont(FONT, fallback_to_default=False)
+    except ValueError as error:
+        raise RuntimeError(f"font {FONT} not found; it is part of matplotlib, run `uv sync --reinstall`") from error
 
 
 @contextmanager
 def figure_style() -> Iterator[None]:
+    require_font()
     with plt.rc_context(
         {
-            "figure.dpi": 140,
-            "figure.facecolor": BACKGROUND,
-            "figure.constrained_layout.use": True,
-            "axes.facecolor": BACKGROUND,
             "savefig.dpi": 300,
-            "font.family": "serif",
-            "font.serif": ["cmr10"],
-            "mathtext.fontset": "cm",
-            "axes.formatter.use_mathtext": True,
-            "font.size": 9,
-            "axes.titlesize": 9,
-            "axes.titlepad": 4,
-            "axes.labelsize": 9,
-            "axes.edgecolor": INK,
-            "axes.linewidth": 0.8,
+            "pdf.fonttype": 42,  # TrueType, embedded
+            "font.family": FONT,
+            "mathtext.fontset": "stix",
+            "axes.unicode_minus": True,
+            "font.size": TEXT_SIZE,
+            "axes.titlesize": TEXT_SIZE,
+            "axes.labelsize": TEXT_SIZE,
+            "xtick.labelsize": SMALL_SIZE,
+            "ytick.labelsize": SMALL_SIZE,
+            "legend.fontsize": SMALL_SIZE,
+            "text.color": INK,
             "axes.labelcolor": INK,
             "axes.titlecolor": INK,
-            "xtick.color": INK,
-            "ytick.color": INK,
-            "xtick.labelsize": 8.5,
-            "ytick.labelsize": 8.5,
-            "legend.fontsize": 8.5,
-            "legend.frameon": False,
-            "legend.borderpad": 0.4,
-            "legend.labelspacing": 0.35,
-            "legend.handlelength": 1.8,
-            "legend.handletextpad": 0.6,
-            "grid.color": LIGHT_GREY,
-            "grid.linestyle": "--",
-            "grid.linewidth": 0.6,
+            "xtick.labelcolor": INK,
+            "ytick.labelcolor": INK,
+            "xtick.color": GRID,
+            "ytick.color": GRID,
+            "axes.edgecolor": GRID,
+            "axes.linewidth": 0.6,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
             "axes.axisbelow": True,
+            "grid.color": GRID,
+            "grid.linewidth": 0.6,
+            "legend.frameon": False,
         }
     ):
         yield
 
 
 def format_axes(ax: Axes) -> None:
-    ax.minorticks_on()
-    ax.grid(True, which="major", alpha=0.9)
-    ax.grid(True, which="minor", alpha=0.25, linewidth=0.4)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
+    ax.grid(axis="y")
+    ax.tick_params(length=0)
 
 
 def save_figure(fig: Figure, output_path: Path) -> None:
