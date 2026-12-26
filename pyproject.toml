@@ -1,7 +1,7 @@
 [project]
 name = "silence-as-safety"
-version = "0.1.0"
-description = "Conformal LLM screening on truncated text (Dreaddit, ToxicChat, SDCNL)."
+version = "2.0.0"
+description = "Code and results of the paper: Conformal LLM Screening Reads Silence as Safety."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
