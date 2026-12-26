@@ -83,4 +83,4 @@ Code: MIT. Human labels and derived tables: CC BY 4.0.
 
 ## Citation
 
-See [CITATION.cff](CITATION.cff).
+Coming with the paper.
