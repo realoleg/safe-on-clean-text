@@ -2,10 +2,10 @@ import pandas as pd
 import pytest
 from conftest import REPO
 
-from safe_on_clean_text.config import load_config
-from safe_on_clean_text.data.splits import deduplicate, duplicates
-from safe_on_clean_text.data.toxicchat import group_ids, near_pairs, sample_per_class, template_pairs
-from safe_on_clean_text.text import normalize_text_key, word_count
+from silence_as_safety.config import load_config
+from silence_as_safety.data.splits import deduplicate, duplicates
+from silence_as_safety.data.toxicchat import group_ids, near_pairs, sample_per_class, template_pairs
+from silence_as_safety.text import normalize_text_key, word_count
 
 DATA = REPO / "data/processed/toxicchat"
 CONFIG = load_config(str(REPO / "configs/toxicchat.yaml"))["data"]
@@ -74,7 +74,7 @@ def test_committed_manifest_keeps_check_messages_out_of_the_pool():
     assert not set(pool["group"]) & set(check["group"])
 
 
-@pytest.mark.skipif(not (DATA / "pool.csv").exists(), reason="run `safe-on-clean-text prepare` first")
+@pytest.mark.skipif(not (DATA / "pool.csv").exists(), reason="run `silence-as-safety prepare` first")
 def test_prepared_messages_follow_the_length_and_similarity_rules():
     pool, check = pd.read_csv(DATA / "pool.csv"), pd.read_csv(DATA / "check.csv")
     first, last = CONFIG["check_words"]

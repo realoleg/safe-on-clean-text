@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 from conftest import REPO
 
-from safe_on_clean_text.data.splits import split_by_group
-from safe_on_clean_text.evaluation.resplits import make_replicates
-from safe_on_clean_text.text import normalize_text_key
+from silence_as_safety.data.splits import split_by_group
+from silence_as_safety.evaluation.resplits import make_replicates
+from silence_as_safety.text import normalize_text_key
 
 SPLITS = ["train", "validation", "calibration", "test"]
 

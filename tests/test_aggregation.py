@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from safe_on_clean_text.evaluation.aggregation import aggregate
+from silence_as_safety.evaluation.aggregation import aggregate
 
 
 def test_primary_aggregation_averages_seeds_per_replicate_then_takes_quantiles(rng):

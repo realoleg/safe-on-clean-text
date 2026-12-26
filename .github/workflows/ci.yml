@@ -16,13 +16,13 @@ jobs:
       - name: Format
         run: uv run ruff format --check src tests
       - name: Prepare the data
-        run: uv run safe-on-clean-text prepare
+        run: uv run silence-as-safety prepare
       - name: Prepared data match the committed manifests and reports
         run: git diff --exit-code -- data
       - name: Tests
         run: uv run pytest
       - name: Paper outputs match the committed files
-        run: uv run safe-on-clean-text paper --check
+        run: uv run silence-as-safety paper --check
       - name: Data preparation test
         run: uv run pytest -m network
 

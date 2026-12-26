@@ -6,7 +6,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 requires_prepared_data = pytest.mark.skipif(
-    not (REPO / "data/processed/dreaddit/test.csv").exists(), reason="run `safe-on-clean-text prepare` first"
+    not (REPO / "data/processed/dreaddit/test.csv").exists(), reason="run `silence-as-safety prepare` first"
 )
 
 

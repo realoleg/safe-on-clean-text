@@ -6,9 +6,9 @@ import pytest
 from conftest import lac_frame
 from scipy.stats import betabinom
 
-from safe_on_clean_text.conformal.scores import true_class_scores
-from safe_on_clean_text.conformal.sets import predict_sets
-from safe_on_clean_text.conformal.thresholds import conformal_threshold
+from silence_as_safety.conformal.scores import true_class_scores
+from silence_as_safety.conformal.sets import predict_sets
+from silence_as_safety.conformal.thresholds import conformal_threshold
 
 
 def split(rng, n_calibration, n_test):

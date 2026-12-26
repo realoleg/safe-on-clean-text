@@ -7,7 +7,7 @@ import pytest
 import yaml
 from conftest import REPO
 
-from safe_on_clean_text.config import load_config
+from silence_as_safety.config import load_config
 
 
 def same(produced: Path, committed: str) -> bool:
@@ -34,7 +34,7 @@ def test_data_preparation_reproduces_the_committed_outputs(tmp_path):
         command = [
             sys.executable,
             "-m",
-            "safe_on_clean_text.cli",
+            "silence_as_safety.cli",
             "prepare",
             "--config",
             write_config(config, tmp_path / name),

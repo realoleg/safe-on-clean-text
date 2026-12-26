@@ -1,0 +1,465 @@
+from __future__ import annotations
+
+import shutil
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import safetensors.torch
+import torch
+from datasets import Dataset
+from transformers import (
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    DataCollatorWithPadding,
+    EvalPrediction,
+    PreTrainedTokenizerBase,
+    Trainer,
+    TrainerCallback,
+    TrainingArguments,
+    set_seed,
+)
+
+from silence_as_safety.config import load_config
+from silence_as_safety.data.splits import load_splits
+from silence_as_safety.degradations import iter_prediction_inputs, load_condition_texts
+from silence_as_safety.models.metal_guard import run_folder_complete, run_guarded
+from silence_as_safety.models.predictions import (
+    check_probabilities,
+    classification_metrics,
+    predicted_labels,
+    prediction_rows,
+    save_predictions,
+)
+from silence_as_safety.provenance import commit_hash, library_versions, save_json, timestamp
+
+# save_pretrained writes LayerNorm tensors under these legacy names.
+LEGACY_LAYER_NORM_NAMES = {".LayerNorm.gamma": ".LayerNorm.weight", ".LayerNorm.beta": ".LayerNorm.bias"}
+
+
+def tokenize_dataframe(
+    df: pd.DataFrame,
+    tokenizer: PreTrainedTokenizerBase,
+    max_length: int,
+    desc: str,
+) -> Dataset:
+    """
+    Convert a DataFrame into a tokenized Hugging Face dataset.
+    """
+
+    dataset = Dataset.from_pandas(df, preserve_index=False)
+
+    if "label" in dataset.column_names:
+        dataset = dataset.rename_column("label", "labels")
+
+    def tokenize_batch(batch: dict[str, list]) -> dict[str, Any]:
+        return tokenizer(
+            batch["text"],
+            truncation=True,
+            max_length=max_length,
+        )
+
+    return dataset.map(tokenize_batch, batched=True, desc=desc)
+
+
+def compute_trainer_metrics(eval_pred: EvalPrediction) -> dict[str, float]:
+    """
+    Metric function used by Hugging Face trainer.
+    """
+
+    logits, labels = eval_pred
+    pred_labels = np.argmax(logits, axis=-1)
+    return classification_metrics(labels, pred_labels)
+
+
+def batch_settings(encoder_config: dict, model_key: str) -> tuple[int, int]:
+    """
+    (batch size, gradient accumulation steps) of a model: the per-model override, else the shared values.
+    The effective batch must stay the shared one.
+    """
+
+    override = encoder_config.get("batch_overrides", {}).get(model_key, {})
+    batch_size = int(override.get("batch_size", encoder_config["batch_size"]))
+    accumulation_steps = int(override.get("gradient_accumulation_steps", encoder_config["gradient_accumulation_steps"]))
+    shared = int(encoder_config["batch_size"]) * int(encoder_config["gradient_accumulation_steps"])
+    assert batch_size * accumulation_steps == shared, (batch_size, accumulation_steps, shared)
+    return batch_size, accumulation_steps
+
+
+def build_trainer(
+    encoder_config: dict,
+    model_key: str,
+    seed: int,
+    tokenizer: PreTrainedTokenizerBase,
+    datasets: dict[str, Dataset],
+    output_dir: Path,
+    callbacks: list[TrainerCallback],
+) -> Trainer:
+    """
+    The model of the config and a trainer on datasets["train"], evaluated on datasets["validation"] after every epoch.
+    """
+
+    source = encoder_config["models"][model_key]
+    batch_size, accumulation_steps = batch_settings(encoder_config, model_key)
+    model = AutoModelForSequenceClassification.from_pretrained(
+        source["name"],
+        revision=source["revision"],
+        num_labels=2,
+        label2id={"not_stress": 0, "stress": 1},
+        id2label={0: "not_stress", 1: "stress"},
+    )
+    training_args = TrainingArguments(
+        output_dir=str(output_dir),
+        eval_strategy="epoch",
+        save_strategy="epoch",
+        logging_strategy="epoch",
+        learning_rate=encoder_config["learning_rate"],
+        per_device_train_batch_size=batch_size,
+        per_device_eval_batch_size=batch_size,
+        gradient_accumulation_steps=accumulation_steps,
+        num_train_epochs=encoder_config["num_train_epochs"],
+        weight_decay=encoder_config["weight_decay"],
+        # transformers 5: a float < 1 is a fraction of total steps (warmup_ratio is deprecated).
+        warmup_steps=encoder_config["warmup_ratio"],
+        # Releases the MPS allocator cache (safeguard; the per-shape graph caches are bounded by pad_to_multiple_of).
+        torch_empty_cache_steps=encoder_config["torch_empty_cache_steps"],
+        load_best_model_at_end=True,
+        metric_for_best_model="macro_f1",
+        greater_is_better=True,
+        save_total_limit=2,
+        report_to="none",
+        seed=seed,
+    )
+    return Trainer(
+        model=model,
+        args=training_args,
+        train_dataset=datasets["train"],
+        eval_dataset=datasets["validation"],
+        processing_class=tokenizer,
+        # Used for training, evaluation and every trainer.predict call (bounded set of batch shapes on MPS).
+        data_collator=DataCollatorWithPadding(
+            tokenizer=tokenizer, pad_to_multiple_of=encoder_config["pad_to_multiple_of"]
+        ),
+        compute_metrics=compute_trainer_metrics,
+        callbacks=callbacks,
+    )
+
+
+class EpochTimer(TrainerCallback):
+    """
+    Wall-clock seconds of each training epoch (excludes the end-of-epoch evaluation and saving).
+    """
+
+    def __init__(self) -> None:
+        self.epoch_seconds: list[float] = []
+        self._start = 0.0
+
+    def on_epoch_begin(self, *_, **__):
+        self._start = time.perf_counter()
+
+    def on_epoch_end(self, *_, **__):
+        self.epoch_seconds.append(round(time.perf_counter() - self._start, 1))
+
+
+def training_device() -> str:
+    """
+    Encoders train on MPS; without MPS they fall back to CPU with a warning.
+    """
+
+    if torch.backends.mps.is_available():
+        return "mps"
+
+    print("WARNING: MPS is not available, training on CPU.")
+    return "cpu"
+
+
+def predict_logits(
+    trainer: Trainer,
+    tokenizer: PreTrainedTokenizerBase,
+    texts: pd.Series,
+    max_length: int,
+    desc: str,
+) -> np.ndarray:
+    """
+    Logits of shape (n_texts, 2), in the order of texts.
+    Inputs are batched in order of token length (fewer batch shapes, less padding),
+    then restored to the original order; the MPS cache is released after the pass.
+    """
+
+    dataset = tokenize_dataframe(
+        df=pd.DataFrame({"text": texts.astype(str).to_numpy()}),
+        tokenizer=tokenizer,
+        max_length=max_length,
+        desc=desc,
+    )
+    lengths = np.array([len(input_ids) for input_ids in dataset["input_ids"]])
+    order = np.argsort(lengths, kind="stable")
+
+    sorted_logits = np.asarray(trainer.predict(dataset.select(order)).predictions)
+    logits = np.empty_like(sorted_logits)
+    logits[order] = sorted_logits
+    clear_device_cache()
+
+    assert logits.shape == (len(texts), 2), logits.shape
+    return logits
+
+
+def checkpoint_tensors(checkpoint_dir: str | Path) -> tuple[dict[str, torch.Tensor], int]:
+    """
+    Tensors of a saved checkpoint file, legacy LayerNorm names (gamma / beta) mapped back to weight / bias.
+    Also returns the number of renamed tensors.
+    """
+
+    tensors = safetensors.torch.load_file(Path(checkpoint_dir) / "model.safetensors", device="cpu")
+    out: dict[str, torch.Tensor] = {}
+    n_renamed = 0
+    for name, tensor in tensors.items():
+        for legacy, current in LEGACY_LAYER_NORM_NAMES.items():
+            if name.endswith(legacy):
+                name = name[: -len(legacy)] + current
+                n_renamed += 1
+        out[name] = tensor
+    return out, n_renamed
+
+
+def count_different_tensors(state: dict[str, torch.Tensor], reference: dict[str, torch.Tensor]) -> int:
+    """
+    Number of shared tensor names whose values differ (compared on CPU, exact).
+    """
+
+    return sum(not torch.equal(state[name].detach().cpu(), reference[name]) for name in reference.keys() & state.keys())
+
+
+def reload_best_checkpoint(trainer: Trainer) -> dict[str, Any]:
+    """
+    load_best_model_at_end restores the best checkpoint with load_state_dict(strict=False) and no key conversion,
+    while save_pretrained writes every *.LayerNorm tensor under the legacy names gamma / beta: those tensors would keep
+    their last-epoch values (2 tensors in DistilBERT, 50 in RoBERTa). Reload the best checkpoint through from_pretrained
+    (with key conversion), then check the final model against the checkpoint file tensor-for-tensor.
+    """
+
+    checkpoint = trainer.state.best_model_checkpoint
+    reference, n_renamed = checkpoint_tensors(checkpoint)
+    model = trainer.model
+    different_before = count_different_tensors(model.state_dict(), reference)
+
+    best, loading_info = AutoModelForSequenceClassification.from_pretrained(checkpoint, output_loading_info=True)
+    model.load_state_dict(best.state_dict(), strict=True)
+    del best
+
+    final = model.state_dict()
+    check = {
+        "best_checkpoint": Path(checkpoint).name,
+        "legacy_layer_norm_tensors_in_file": n_renamed,
+        "tensors_different_before_reload": different_before,
+        "loading_missing_keys": len(loading_info["missing_keys"]),
+        "loading_unexpected_keys": len(loading_info["unexpected_keys"]),
+        "loading_mismatched_keys": len(loading_info["mismatched_keys"]),
+        "missing_keys": len(reference.keys() - final.keys()),
+        "unexpected_keys": len(final.keys() - reference.keys()),
+        "tensors_compared": len(reference),
+        "tensors_different": count_different_tensors(final, reference),
+    }
+    check["passed"] = all(
+        check[key] == 0
+        for key in [
+            "loading_missing_keys",
+            "loading_unexpected_keys",
+            "loading_mismatched_keys",
+            "missing_keys",
+            "unexpected_keys",
+            "tensors_different",
+        ]
+    )
+    assert check["passed"], check
+    return check
+
+
+def clear_device_cache() -> None:
+    """
+    Release cached MPS memory that no tensor uses (no effect on results).
+    """
+
+    if torch.backends.mps.is_available():
+        torch.mps.empty_cache()
+
+
+def train_run(config: dict, model_key: str, seed: int) -> None:
+    """
+    One encoder run (no Metal guard; use train_all): fine-tune, reload and check the best checkpoint,
+    predict every split and condition, write the run folder and delete the checkpoint.
+    """
+
+    started_at = timestamp()
+    start_time = time.perf_counter()
+
+    dataset = config["data"]["name"]
+    data_dir = Path(config["data"]["processed_dir"])
+    encoder_config = config["encoders"]
+    conditions = config["conditions"]
+
+    model_name = encoder_config["models"][model_key]["name"]
+    revision = encoder_config["models"][model_key]["revision"]
+    max_length = encoder_config["max_length"]
+    batch_size, accumulation_steps = batch_settings(encoder_config, model_key)
+
+    run_dir = Path(config["paths"]["runs_dir"]) / dataset / model_key / f"seed_{seed}"
+    checkpoint_dir = Path(config["paths"]["checkpoints_dir"]) / dataset / model_key / f"seed_{seed}"
+
+    device = training_device()
+    set_seed(seed)
+
+    # Checkpoints of an interrupted earlier attempt would mix into checkpoint rotation.
+    if checkpoint_dir.exists():
+        print("Removing leftover checkpoints: ", checkpoint_dir)
+        shutil.rmtree(checkpoint_dir)
+
+    split_to_df = load_splits(config)
+    condition_texts = load_condition_texts(data_dir / "conditions.csv")
+    tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision, use_fast=True)
+    tokenized_splits = {
+        name: tokenize_dataframe(split_to_df[name][["text", "label"]], tokenizer, max_length, f"Tokenizing {name}")
+        for name in ["train", "validation"]
+    }
+
+    epoch_timer = EpochTimer()
+    trainer = build_trainer(
+        encoder_config, model_key, seed, tokenizer, tokenized_splits, checkpoint_dir, callbacks=[epoch_timer]
+    )
+    assert trainer.args.device.type == device, (trainer.args.device, device)
+
+    train_start = time.perf_counter()
+    trainer.train()
+    train_seconds = round(time.perf_counter() - train_start, 1)
+    best_checkpoint_check = reload_best_checkpoint(trainer)
+
+    # Predictions with the best-epoch weights: validation clean only; calibration and test in every condition.
+    prediction_frames: list[pd.DataFrame] = []
+    clean_metrics: dict[str, dict[str, float]] = {}
+
+    for split_name, condition, df, texts in iter_prediction_inputs(split_to_df, condition_texts, conditions):
+        logits = predict_logits(trainer, tokenizer, texts, max_length, desc=f"Tokenizing {split_name}/{condition}")
+        frame = prediction_rows(df["id"], split_name, condition, df["label"], texts, logits=logits)
+        prediction_frames.append(frame)
+
+        if condition == "clean":
+            clean_metrics[split_name] = classification_metrics(frame["label"], predicted_labels(frame))
+
+    predictions = pd.concat(prediction_frames, ignore_index=True)
+    check_probabilities(predictions[["prob_not_stress", "prob_stress"]].to_numpy(), "predictions")
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    save_predictions(predictions, run_dir / "predictions.csv.gz")
+
+    log_history = trainer.state.log_history
+    best_metric = trainer.state.best_metric
+    best_epoch = next(entry["epoch"] for entry in log_history if entry.get("eval_macro_f1") == best_metric)
+    save_json(
+        {
+            "epoch_seconds": epoch_timer.epoch_seconds,
+            "best_epoch": best_epoch,
+            "best_validation_macro_f1": best_metric,
+            "log_history": log_history,
+        },
+        run_dir / "train_log.json",
+    )
+
+    # The run keeps only predictions: the checkpoint is not stored.
+    shutil.rmtree(checkpoint_dir)
+
+    final_validation_f1 = clean_metrics["validation"]["macro_f1"]
+
+    save_json(
+        {
+            "dataset": dataset,
+            "model": model_key,
+            "model_name": model_name,
+            "revision": revision,
+            "seed": seed,
+            "commit": commit_hash(),
+            "device": str(trainer.args.device),
+            "batch_size": batch_size,
+            "gradient_accumulation_steps": accumulation_steps,
+            "conditions": conditions,
+            "n_rows": {name: len(df) for name, df in split_to_df.items()},
+            "clean_metrics": clean_metrics,
+            # The final model is the best checkpoint, tensor for tensor, and has the logged best validation macro-F1.
+            "best_epoch": best_epoch,
+            "best_checkpoint_check": best_checkpoint_check,
+            "validation_macro_f1_check": {
+                "best_logged": best_metric,
+                "final_model": final_validation_f1,
+                "equal": final_validation_f1 == best_metric,
+            },
+            "train_steps": trainer.state.global_step,
+            "train_seconds_per_step": round(train_seconds / trainer.state.global_step, 3),
+            "train_seconds": train_seconds,
+            "epoch_seconds": epoch_timer.epoch_seconds,
+            "total_seconds": round(time.perf_counter() - start_time, 1),
+            "started_at": started_at,
+            "finished_at": timestamp(),
+            "versions": library_versions(),
+            "config": {
+                "data": config["data"],
+                "encoders": encoder_config,
+                "conditions": conditions,
+            },
+        },
+        run_dir / "run_meta.json",
+    )
+
+    print("Saved run folder to: ", run_dir.resolve())
+    print(f"Best epoch: {best_epoch}, epoch seconds: {epoch_timer.epoch_seconds}, train seconds: {train_seconds}")
+    print(f"Best-checkpoint check: {best_checkpoint_check}")
+    print(f"Validation macro-F1 final / logged best: {final_validation_f1} / {best_metric}")
+    print(pd.DataFrame(clean_metrics).T.round(4).to_string())
+
+
+def train_all(config_path: str, models: list[str] | None = None, seeds: list[int] | None = None) -> None:
+    """
+    Encoder runs one at a time, each in a child process under the Metal guard; complete run folders are skipped.
+    """
+
+    config = load_config(config_path)
+    runs_dir = Path(config["paths"]["runs_dir"]) / config["data"]["name"]
+    for model in models or list(config["encoders"]["models"]):
+        if model not in config["encoders"]["models"]:
+            raise SystemExit(
+                f"{model} is not an encoder of {config_path} (encoders.models: {list(config['encoders']['models'])})"
+            )
+        for seed in seeds or config["encoders"]["seeds"]:
+            train_guarded(config_path, runs_dir / model / f"seed_{seed}", model, int(seed))
+
+
+def train_guarded(config_path: str, run_dir: Path, model: str, seed: int) -> None:
+    """
+    One encoder run in a child process. A run that prints a Metal command-buffer error is never complete: a
+    run_meta.json written by the attempt is renamed to run_meta.failed.json and the loop stops.
+    """
+
+    if run_folder_complete(run_dir):
+        print(f"[{timestamp()}] SKIP {run_dir}: run folder complete", flush=True)
+        return
+    started = time.time()
+    command = [
+        sys.executable,
+        "-m",
+        "silence_as_safety.cli",
+        "train",
+        "encoder-run",
+        "--config",
+        config_path,
+        "--model",
+        model,
+        "--seed",
+        str(seed),
+    ]
+    n_errors = run_guarded(command)
+    if n_errors:
+        meta_path = run_dir / "run_meta.json"
+        if meta_path.exists() and meta_path.stat().st_mtime >= started:
+            meta_path.rename(run_dir / "run_meta.failed.json")
+        raise RuntimeError(f"{run_dir}: {n_errors} Metal command-buffer error(s); run failed, training stopped.")

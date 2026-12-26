@@ -4,7 +4,7 @@ title: "Conformal LLM Screening Reads Silence as Safety"
 type: software
 authors:
   - alias: realoleg
-repository-code: "https://github.com/realoleg/safe-on-clean-text"
+repository-code: "https://github.com/realoleg/silence-as-safety"
 license: MIT
 references:
   - type: conference-paper

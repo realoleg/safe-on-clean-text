@@ -2,8 +2,8 @@ import string
 
 import pandas as pd
 
-from safe_on_clean_text.data.conditions import is_subsequence
-from safe_on_clean_text.degradations import (
+from silence_as_safety.data.conditions import is_subsequence
+from silence_as_safety.degradations import (
     QWERTY_NEIGHBORS,
     apply_condition,
     build_condition_texts,

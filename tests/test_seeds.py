@@ -1,4 +1,4 @@
-from safe_on_clean_text.degradations import make_stream, stream_seed
+from silence_as_safety.degradations import make_stream, stream_seed
 
 
 def test_stream_seeds_are_pinned_hashes():

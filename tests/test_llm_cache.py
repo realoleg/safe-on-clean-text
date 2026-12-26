@@ -3,7 +3,7 @@ import json
 
 from conftest import REPO
 
-from safe_on_clean_text.models.llm.cache import cache_key
+from silence_as_safety.models.llm.cache import cache_key
 
 CACHE_FILES = sorted((REPO / "results/llm").rglob("*.jsonl.gz"))
 

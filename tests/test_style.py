@@ -3,7 +3,7 @@ import re
 import matplotlib.pyplot as plt
 import pytest
 
-from safe_on_clean_text.paper import style
+from silence_as_safety.paper import style
 
 
 def test_a_missing_font_stops_the_build(monkeypatch):

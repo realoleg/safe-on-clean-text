@@ -23,7 +23,7 @@ You need [uv](https://docs.astral.sh/uv/). No GPU, API key or dataset download i
 
 ```shell
 uv sync
-uv run safe-on-clean-text paper
+uv run silence-as-safety paper
 ```
 
 This takes about 5 minutes on a MacBook Air M2 and writes every number, table and figure to `results/paper/` from the
@@ -68,13 +68,13 @@ answer; the comparison on Dreaddit was found after looking at the data.
   spreadsheet turns the post id `887e64` into a number.
 
 **Figures** have the printed size of the ACL style: 16 cm for the full width, 7.7 cm for one column. Their font is STIX
-General, a free Times clone that comes with matplotlib. The style is in `src/safe_on_clean_text/paper/style.py`.
+General, a free Times clone that comes with matplotlib. The style is in `src/silence_as_safety/paper/style.py`.
 
 ## Where things are
 
 | Path | Content |
 | --- | --- |
-| `src/safe_on_clean_text/` | the package and the command line |
+| `src/silence_as_safety/` | the package and the command line |
 | `configs/` | all settings; `paper.yaml` for the paper, one file per dataset |
 | `data/manifests/` | ids of every split, groups and labels of the pools, checksums of the generated files |
 | `data/processed/` | data reports; `prepare` writes the texts here, and they are never committed |
@@ -94,7 +94,7 @@ they can name settings and commits that no longer exist. The first study is at t
 | `answers --config <config> --output-dir <folder>` | answers, sensitivity, queue and AUROC of all stored runs of a dataset |
 | `prompts --output-dir <folder>` | the warning, "Can't tell" and repeated answers on Dreaddit |
 
-All start with `uv run safe-on-clean-text`. Checks:
+All start with `uv run silence-as-safety`. Checks:
 `uv run ruff check src tests && uv run ruff format --check src tests && uv run pytest`. `uv run pytest -m network`
 repeats the data preparation from scratch.
 
@@ -104,14 +104,14 @@ Not needed for the paper outputs. Run `prepare` first. Encoders and local LLMs n
 
 | Command | Time (MacBook Air M2) |
 | --- | --- |
-| `uv run safe-on-clean-text train baselines` | seconds |
-| `uv run safe-on-clean-text train encoders` | 2.5 h (SDCNL: 0.5 h) |
-| `uv run safe-on-clean-text llm run --model qwen` | 8 h (SDCNL: 2.5 h) |
-| `uv run safe-on-clean-text llm run --model gemma` | 10 h |
-| `uv run safe-on-clean-text llm run --model gpt` | 2 h, about $2 |
-| `uv run safe-on-clean-text llm run --model deepseek` | 1 h, about $1.30 |
-| `uv run safe-on-clean-text llm repeat --model gpt` (or `deepseek`) | 1 min, second answers for 100 posts |
-| `uv run safe-on-clean-text llm export` | seconds, turns cached answers into predictions |
+| `uv run silence-as-safety train baselines` | seconds |
+| `uv run silence-as-safety train encoders` | 2.5 h (SDCNL: 0.5 h) |
+| `uv run silence-as-safety llm run --model qwen` | 8 h (SDCNL: 2.5 h) |
+| `uv run silence-as-safety llm run --model gemma` | 10 h |
+| `uv run silence-as-safety llm run --model gpt` | 2 h, about $2 |
+| `uv run silence-as-safety llm run --model deepseek` | 1 h, about $1.30 |
+| `uv run silence-as-safety llm repeat --model gpt` (or `deepseek`) | 1 min, second answers for 100 posts |
+| `uv run silence-as-safety llm export` | seconds, turns cached answers into predictions |
 
 All of them use Dreaddit by default and, except `llm repeat`, take `--config configs/sdcnl.yaml` (its only LLM is
 `qwen`). `llm run` and `llm export` also take `--config configs/toxicchat.yaml`, which adds the models `llamaguard` and

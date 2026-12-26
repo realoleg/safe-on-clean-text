@@ -6,13 +6,13 @@ import pandas as pd
 import pytest
 from conftest import REPO
 
-from safe_on_clean_text.config import load_config
-from safe_on_clean_text.models.llm.cache import cache_key
-from safe_on_clean_text.models.llm.clients import APIModel, LocalModel, Moderator
-from safe_on_clean_text.models.llm.confidence import S_TOK, generation_settings, moderator_probabilities
-from safe_on_clean_text.models.llm.export import prediction_frame, readings
-from safe_on_clean_text.models.llm.prompts import build_messages, plan_prompts
-from safe_on_clean_text.models.llm.run import plan_entries
+from silence_as_safety.config import load_config
+from silence_as_safety.models.llm.cache import cache_key
+from silence_as_safety.models.llm.clients import APIModel, LocalModel, Moderator
+from silence_as_safety.models.llm.confidence import S_TOK, generation_settings, moderator_probabilities
+from silence_as_safety.models.llm.export import prediction_frame, readings
+from silence_as_safety.models.llm.prompts import build_messages, plan_prompts
+from silence_as_safety.models.llm.run import plan_entries
 
 DREADDIT = load_config(str(REPO / "configs/dreaddit.yaml"))["llm"]
 TOXICCHAT = load_config(str(REPO / "configs/toxicchat.yaml"))["llm"]

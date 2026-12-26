@@ -4,16 +4,16 @@ import pandas as pd
 import pytest
 from conftest import REPO
 
-from safe_on_clean_text.config import load_config
-from safe_on_clean_text.evaluation.people import RATERS
-from safe_on_clean_text.paper.build import differences
-from safe_on_clean_text.paper.figures import plot_answers, plot_queue, plot_words_kept
-from safe_on_clean_text.paper.tables import as_printed, queue_points, single_answers
+from silence_as_safety.config import load_config
+from silence_as_safety.evaluation.people import RATERS
+from silence_as_safety.paper.build import differences
+from silence_as_safety.paper.figures import plot_answers, plot_queue, plot_words_kept
+from silence_as_safety.paper.tables import as_printed, queue_points, single_answers
 
 PAPER = REPO / "results/paper"
 CONFIG = load_config(str(REPO / "configs/paper.yaml"))
 NAMES = CONFIG["names"]
-requires_outputs = pytest.mark.skipif(not PAPER.exists(), reason="run `safe-on-clean-text paper` first")
+requires_outputs = pytest.mark.skipif(not PAPER.exists(), reason="run `silence-as-safety paper` first")
 
 
 @requires_outputs

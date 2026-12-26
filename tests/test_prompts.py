@@ -2,15 +2,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from safe_on_clean_text.evaluation.answers import resplit_metrics
-from safe_on_clean_text.evaluation.prompts import (
+from silence_as_safety.evaluation.answers import resplit_metrics
+from silence_as_safety.evaluation.prompts import (
     paired_difference,
     queue_metrics,
     repeatability,
     unsure_first,
     unsure_shares,
 )
-from safe_on_clean_text.evaluation.resplits import make_replicates, pool_frames
+from silence_as_safety.evaluation.resplits import make_replicates, pool_frames
 
 CONDITIONS = ["clean", "head_25"]
 ALPHAS, RISK_SHARE = [0.1, 0.2], 0.1

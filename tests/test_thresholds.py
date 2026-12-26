@@ -4,7 +4,7 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-from safe_on_clean_text.conformal.thresholds import conformal_rank, conformal_threshold
+from silence_as_safety.conformal.thresholds import conformal_rank, conformal_threshold
 
 
 @pytest.mark.parametrize("alpha", [0.1, 0.05])

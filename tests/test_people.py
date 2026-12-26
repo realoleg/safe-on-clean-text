@@ -6,8 +6,8 @@ import pytest
 from conftest import REPO, requires_prepared_data
 from scipy.stats import binomtest
 
-from safe_on_clean_text.config import load_config
-from safe_on_clean_text.evaluation.people import (
+from silence_as_safety.config import load_config
+from silence_as_safety.evaluation.people import (
     RATERS,
     answers_without_own_post,
     decide_people,

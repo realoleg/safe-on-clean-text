@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 from conftest import REPO
 
-from safe_on_clean_text.config import load_config
-from safe_on_clean_text.conformal.sets import predict_sets
-from safe_on_clean_text.evaluation.answers import (
+from silence_as_safety.config import load_config
+from silence_as_safety.conformal.sets import predict_sets
+from silence_as_safety.evaluation.answers import (
     answer_shares,
     answers_of,
     auroc_by_resplit,
@@ -17,8 +17,8 @@ from safe_on_clean_text.evaluation.answers import (
     queue_per_1000,
     resplit_metrics,
 )
-from safe_on_clean_text.evaluation.resplits import make_replicates, pool_frames
-from safe_on_clean_text.evaluation.strict_thresholds import leaving_share
+from silence_as_safety.evaluation.resplits import make_replicates, pool_frames
+from silence_as_safety.evaluation.strict_thresholds import leaving_share
 
 RULE = load_config(str(REPO / "configs/toxicchat.yaml"))["decision_rule"]
 CONDITIONS = ["clean", "head_25"]

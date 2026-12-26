@@ -1,5 +1,5 @@
 [project]
-name = "safe-on-clean-text"
+name = "silence-as-safety"
 version = "0.1.0"
 description = "Conformal LLM screening on truncated text (Dreaddit, ToxicChat, SDCNL)."
 readme = "README.md"
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-safe-on-clean-text = "safe_on_clean_text.cli:main"
+silence-as-safety = "silence_as_safety.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.1,<0.12"]
